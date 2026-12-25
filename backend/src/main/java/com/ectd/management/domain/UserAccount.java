@@ -78,6 +78,8 @@ public class UserAccount {
     @Column(nullable = false)
     private Instant updatedAt;
 
+    private Instant lastLogin;
+
     public UUID getId() {
         return id;
     }
@@ -224,5 +226,13 @@ public class UserAccount {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Instant getLastLogin() {
+        return lastLogin;
+    }
+
+    public void setLastLogin(Instant lastLogin) {
+        this.lastLogin = lastLogin;
     }
 }
