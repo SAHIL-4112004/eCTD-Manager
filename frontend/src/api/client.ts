@@ -23,6 +23,11 @@ import {
 } from '../types/auth';
 
 const TOKEN_KEY = 'ectd_auth_token';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
+function apiUrl(path: string): string {
+  return `${API_BASE_URL}${path}`;
+}
 
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -46,7 +51,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(apiUrl(path), { ...options, headers });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.message || `Request failed (${res.status})`);
@@ -158,7 +163,7 @@ export const api = {
     const token = getStoredToken();
     const formData = new FormData();
     files.forEach((f) => formData.append('files', f));
-    const res = await fetch(`/api/user/projects/${projectId}/m1-usa/elements/${encodeURIComponent(elementId)}/upload`, {
+    const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-usa/elements/${encodeURIComponent(elementId)}/upload`), {
       method: 'POST',
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       body: formData,
@@ -174,7 +179,7 @@ export const api = {
     const token = getStoredToken();
     const formData = new FormData();
     formData.append('file', file);
-    const res = await fetch(`/api/user/projects/${projectId}/m1-usa/documents/${documentId}/replace`, {
+    const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-usa/documents/${documentId}/replace`), {
       method: 'POST',
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       body: formData,
@@ -188,7 +193,7 @@ export const api = {
 
   downloadUsaM1Document: async (projectId: string, documentId: string, filename: string, inline = false): Promise<void> => {
     const token = getStoredToken();
-    const res = await fetch(`/api/user/projects/${projectId}/m1-usa/documents/${documentId}/download?inline=${inline}`, {
+    const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-usa/documents/${documentId}/download?inline=${inline}`), {
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
     if (!res.ok) {
