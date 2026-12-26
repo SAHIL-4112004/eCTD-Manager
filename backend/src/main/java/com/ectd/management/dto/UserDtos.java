@@ -61,8 +61,7 @@ public class UserDtos {
             String createdBy,
             String updatedBy,
             Instant createdAt,
-            Instant updatedAt,
-            Instant lastLogin
+            Instant updatedAt
     ) {
         public static UserResponse from(UserAccount u) {
             return new UserResponse(
@@ -83,8 +82,7 @@ public class UserDtos {
                     u.getCreatedBy(),
                     u.getUpdatedBy(),
                     u.getCreatedAt(),
-                    u.getUpdatedAt(),
-                    u.getLastLogin()
+                    u.getUpdatedAt()
             );
         }
     }

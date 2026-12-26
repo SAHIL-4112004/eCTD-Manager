@@ -70,9 +70,6 @@ public class AuthController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
         }
 
-        user.setLastLogin(java.time.Instant.now());
-        user = userRepository.save(user);
-
         activityLogService.recordUserAction(user, "LOGIN_SUCCESS", "AUTHENTICATION",
                 "User signed in successfully", ActivityResult.SUCCESS);
 
