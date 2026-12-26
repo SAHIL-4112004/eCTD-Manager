@@ -1,13 +1,12 @@
 package com.ectd.management.repository;
 
 import com.ectd.management.domain.StudentBatch;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
-public interface StudentBatchRepository extends JpaRepository<StudentBatch, UUID> {
+public interface StudentBatchRepository extends MongoRepository<StudentBatch, String> {
     Optional<StudentBatch> findByPassoutYear(int passoutYear);
     List<StudentBatch> findAllByOrderByPassoutYearDesc();
 }

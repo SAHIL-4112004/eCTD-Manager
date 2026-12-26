@@ -1,49 +1,39 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity
-@Table(name = "profile_audit_logs")
-@EntityListeners(AuditingEntityListener.class)
+@Document(collection = "profile_audit_logs")
 public class ProfileAuditLog {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private String id = UUID.randomUUID().toString();
 
-    @Column(nullable = false)
-    private UUID userId;
+    @Indexed
+    private String userId;
 
-    @Column(nullable = false, length = 80)
     private String fieldName;
-
-    @Column(length = 255)
     private String oldValue;
-
-    @Column(length = 255)
     private String newValue;
-
-    @Column(nullable = false, length = 150)
     private String changedBy;
 
     @CreatedDate
-    @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
-    public UUID getId() {
+    public String getId() {
         return id;
     }
 
-    public UUID getUserId() {
+    public String getUserId() {
         return userId;
     }
 
-    public void setUserId(UUID userId) {
+    public void setUserId(String userId) {
         this.userId = userId;
     }
 

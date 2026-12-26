@@ -1,75 +1,62 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity
-@Table(name = "regional_implementation_packages")
-@EntityListeners(AuditingEntityListener.class)
+@Document(collection = "regional_implementation_packages")
 public class RegionalImplementationPackage {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private String id = UUID.randomUUID().toString();
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "region_id", nullable = false)
-    private RegulatoryRegion region;
+    @Indexed
+    private String regionId;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "ectd_version_id", nullable = false)
-    private EctdVersion ectdVersion;
-
-    @Column(nullable = false, length = 150)
+    private String ectdVersionId;
+    private String ectdVersionNumber;
     private String packageName;
-
-    @Column(nullable = false, length = 60)
     private String packageVersion;
-
-    @Column(length = 300)
     private String m1GuideReference;
-
-    @Column(length = 300)
     private String controlledVocabularyReference;
-
-    @Column(length = 300)
     private String validationSpecReference;
-
-    @Column(length = 300)
     private String oidReference;
-
-    @Column(nullable = false)
     private boolean supportsV322Transition = false;
-
-    @Column(nullable = false)
     private boolean active = true;
 
     @CreatedDate
-    @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
-    public UUID getId() {
+    public String getId() {
         return id;
     }
 
-    public RegulatoryRegion getRegion() {
-        return region;
+    public String getRegionId() {
+        return regionId;
     }
 
-    public void setRegion(RegulatoryRegion region) {
-        this.region = region;
+    public void setRegionId(String regionId) {
+        this.regionId = regionId;
     }
 
-    public EctdVersion getEctdVersion() {
-        return ectdVersion;
+    public String getEctdVersionId() {
+        return ectdVersionId;
     }
 
-    public void setEctdVersion(EctdVersion ectdVersion) {
-        this.ectdVersion = ectdVersion;
+    public void setEctdVersionId(String ectdVersionId) {
+        this.ectdVersionId = ectdVersionId;
+    }
+
+    public String getEctdVersionNumber() {
+        return ectdVersionNumber;
+    }
+
+    public void setEctdVersionNumber(String ectdVersionNumber) {
+        this.ectdVersionNumber = ectdVersionNumber;
     }
 
     public String getPackageName() {

@@ -5,10 +5,6 @@ import com.ectd.management.domain.ActivityResult;
 import com.ectd.management.domain.UserAccount;
 import com.ectd.management.repository.ActivityLogRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.util.UUID;
 
 @Service
 public class ActivityLogService {
@@ -19,25 +15,24 @@ public class ActivityLogService {
         this.logRepository = logRepository;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void record(
             UserAccount user,
             String fallbackUserName,
-            UUID groupId,
+            String groupId,
             String groupType,
             String actionType,
             String moduleSection,
             String description,
-            UUID relatedDocumentId,
-            UUID relatedSubmissionId,
+            String relatedDocumentId,
+            String relatedSubmissionId,
             ActivityResult result) {
 
         ActivityLog log = new ActivityLog();
         if (user != null) {
             log.setUserId(user.getId());
             log.setUserName(user.getFullName());
-            if (groupId == null && user.getBatch() != null) {
-                log.setGroupId(user.getBatch().getId());
+            if (groupId == null && user.getBatchId() != null) {
+                log.setGroupId(user.getBatchId());
                 log.setGroupType("BATCH");
             } else {
                 log.setGroupId(groupId);
@@ -59,7 +54,6 @@ public class ActivityLogService {
         logRepository.save(log);
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordUserAction(
             UserAccount user,
             String actionType,

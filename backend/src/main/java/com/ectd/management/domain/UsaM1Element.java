@@ -1,29 +1,22 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
-@Entity
-@Table(name = "usa_m1_elements")
+@Document(collection = "usa_m1_elements")
 public class UsaM1Element {
 
     @Id
-    @Column(name = "ectd_element_id", nullable = false, length = 180)
     private String ectdElementId;
 
-    @Column(nullable = false, length = 220)
     private String displayLabel;
-
-    @Column(length = 180)
     private String parentElementId;
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
     private M1LeavesType leavesType;
 
-    @Column(nullable = false)
+    @Indexed
     private int sortOrder;
 
-    @Column(nullable = false, length = 120)
     private String allowedFormats = "PDF,XML";
 
     public String getEctdElementId() {

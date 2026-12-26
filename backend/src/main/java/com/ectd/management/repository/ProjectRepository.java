@@ -1,13 +1,12 @@
 package com.ectd.management.repository;
 
 import com.ectd.management.domain.Project;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
-import java.util.UUID;
 
-public interface ProjectRepository extends JpaRepository<Project, UUID> {
-    boolean existsByClientIdAndProjectNameIgnoreCase(UUID clientId, String projectName);
+public interface ProjectRepository extends MongoRepository<Project, String> {
+    boolean existsByClientIdAndProjectNameIgnoreCase(String clientId, String projectName);
     boolean existsByProjectCode(String projectCode);
-    List<Project> findByCreatedByIdOrderByCreatedAtDesc(UUID createdById);
+    List<Project> findByCreatedByUserIdOrderByCreatedAtDesc(String createdByUserId);
 }

@@ -1,85 +1,72 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity
-@Table(name = "users")
-@EntityListeners(AuditingEntityListener.class)
+@Document(collection = "users")
 public class UserAccount {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private String id = UUID.randomUUID().toString();
 
-    @Column(nullable = false, length = 150)
     private String fullName;
 
-    @Column(name = "enrollment_number", nullable = false, unique = true, length = 80)
+    @Indexed(unique = true)
     private String enrollmentNumber;
 
-    @Column(nullable = false, unique = true, length = 150)
+    @Indexed(unique = true)
     private String email;
 
-    @Column(nullable = false, length = 30)
     private String contactNumber;
 
-    @Column(nullable = false, length = 120)
     private String department;
 
-    @Column(name = "passout_year")
     private Integer passoutYear;
 
-    @ManyToOne(fetch = FetchType.EAGER)
-    @JoinColumn(name = "batch_id")
-    private StudentBatch batch;
+    @Indexed
+    private String batchId;
 
-    @Column(nullable = false)
     private String passwordHash;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
     private AccountStatus status = AccountStatus.ACTIVE;
 
-    @Column(length = 500)
     private String statusReason;
 
     private Instant statusUpdatedAt;
 
-    @Column(length = 150)
     private String statusUpdatedBy;
 
-    @Column(nullable = false)
     private boolean mustChangePassword = true;
 
-    @Column(nullable = false)
     private int tokenVersion = 0;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "role_id", nullable = false)
-    private Role role;
+    @Indexed
+    private String roleName;
 
-    @Column(length = 150)
     private String createdBy;
 
-    @Column(length = 150)
     private String updatedBy;
 
     @CreatedDate
-    @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
     @LastModifiedDate
-    @Column(nullable = false)
     private Instant updatedAt;
 
-    public UUID getId() {
+    private Instant lastLogin;
+
+    public String getId() {
         return id;
+    }
+
+    public void setId(String id) {
+        this.id = id;
     }
 
     public String getFullName() {
@@ -130,12 +117,12 @@ public class UserAccount {
         this.passoutYear = passoutYear;
     }
 
-    public StudentBatch getBatch() {
-        return batch;
+    public String getBatchId() {
+        return batchId;
     }
 
-    public void setBatch(StudentBatch batch) {
-        this.batch = batch;
+    public void setBatchId(String batchId) {
+        this.batchId = batchId;
     }
 
     public String getPasswordHash() {
@@ -194,12 +181,12 @@ public class UserAccount {
         this.tokenVersion = tokenVersion;
     }
 
-    public Role getRole() {
-        return role;
+    public String getRoleName() {
+        return roleName;
     }
 
-    public void setRole(Role role) {
-        this.role = role;
+    public void setRoleName(String roleName) {
+        this.roleName = roleName;
     }
 
     public String getCreatedBy() {
@@ -224,5 +211,13 @@ public class UserAccount {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Instant getLastLogin() {
+        return lastLogin;
+    }
+
+    public void setLastLogin(Instant lastLogin) {
+        this.lastLogin = lastLogin;
     }
 }

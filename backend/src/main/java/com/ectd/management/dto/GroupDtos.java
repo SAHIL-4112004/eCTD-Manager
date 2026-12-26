@@ -1,7 +1,9 @@
 package com.ectd.management.dto;
 
 import com.ectd.management.domain.GroupMemberRole;
+import com.ectd.management.domain.UserAccount;
 import com.ectd.management.domain.UserGroup;
+import com.ectd.management.domain.UserGroupMember;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -9,12 +11,12 @@ import jakarta.validation.constraints.NotNull;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
+import java.util.Map;
 
 public class GroupDtos {
 
     public record GroupMemberInput(
-            @NotNull(message = "User ID is required") UUID userId,
+            @NotBlank(message = "User ID is required") String userId,
             @NotNull(message = "Group role is required") GroupMemberRole role
     ) {
     }
@@ -28,7 +30,7 @@ public class GroupDtos {
     }
 
     public record GroupMemberSummary(
-            UUID id,
+            String id,
             String fullName,
             String enrollmentNumber,
             String email,
@@ -38,7 +40,7 @@ public class GroupDtos {
     }
 
     public record GroupResponse(
-            UUID id,
+            String id,
             String name,
             String description,
             int maxMembers,
@@ -48,16 +50,20 @@ public class GroupDtos {
             Instant createdAt,
             Instant updatedAt
     ) {
-        public static GroupResponse from(UserGroup g) {
-            List<GroupMemberSummary> memberSummaries = g.getMembers().stream()
-                    .map(m -> new GroupMemberSummary(
-                            m.getUser().getId(),
-                            m.getUser().getFullName(),
-                            m.getUser().getEnrollmentNumber(),
-                            m.getUser().getEmail(),
-                            m.getUser().getDepartment(),
-                            m.getGroupRole()
-                    ))
+        public static GroupResponse from(UserGroup g, List<UserGroupMember> groupMembers, Map<String, UserAccount> usersById) {
+            List<GroupMemberSummary> memberSummaries = groupMembers.stream()
+                    .filter(m -> usersById.containsKey(m.getUserId()))
+                    .map(m -> {
+                        UserAccount u = usersById.get(m.getUserId());
+                        return new GroupMemberSummary(
+                                u.getId(),
+                                u.getFullName(),
+                                u.getEnrollmentNumber(),
+                                u.getEmail(),
+                                u.getDepartment(),
+                                m.getGroupRole()
+                        );
+                    })
                     .toList();
 
             return new GroupResponse(

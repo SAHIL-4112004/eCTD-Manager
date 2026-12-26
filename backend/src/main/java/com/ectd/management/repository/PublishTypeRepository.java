@@ -1,12 +1,11 @@
 package com.ectd.management.repository;
 
 import com.ectd.management.domain.PublishType;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
-import java.util.UUID;
 
-public interface PublishTypeRepository extends JpaRepository<PublishType, UUID> {
+public interface PublishTypeRepository extends MongoRepository<PublishType, String> {
     List<PublishType> findByActiveTrueOrderByNameAsc();
     boolean existsByNameIgnoreCase(String name);
 }

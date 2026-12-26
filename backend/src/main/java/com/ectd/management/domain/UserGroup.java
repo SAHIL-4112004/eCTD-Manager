@@ -1,52 +1,43 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 
-@Entity
-@Table(name = "user_groups")
-@EntityListeners(AuditingEntityListener.class)
+@Document(collection = "user_groups")
 public class UserGroup {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private String id = UUID.randomUUID().toString();
 
-    @Column(nullable = false, unique = true, length = 120)
+    @Indexed(unique = true)
     private String name;
 
-    @Column(length = 500)
     private String description;
 
-    @Column(nullable = false)
     private int maxMembers;
 
-    @OneToMany(mappedBy = "group", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
-    private List<UserGroupMember> members = new ArrayList<>();
-
-    @Column(length = 150)
     private String createdBy;
 
-    @Column(length = 150)
     private String updatedBy;
 
     @CreatedDate
-    @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
     @LastModifiedDate
-    @Column(nullable = false)
     private Instant updatedAt;
 
-    public UUID getId() {
+    public String getId() {
         return id;
+    }
+
+    public void setId(String id) {
+        this.id = id;
     }
 
     public String getName() {
@@ -71,14 +62,6 @@ public class UserGroup {
 
     public void setMaxMembers(int maxMembers) {
         this.maxMembers = maxMembers;
-    }
-
-    public List<UserGroupMember> getMembers() {
-        return members;
-    }
-
-    public void setMembers(List<UserGroupMember> members) {
-        this.members = members;
     }
 
     public String getCreatedBy() {

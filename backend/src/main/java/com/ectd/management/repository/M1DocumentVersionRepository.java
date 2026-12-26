@@ -1,11 +1,10 @@
 package com.ectd.management.repository;
 
 import com.ectd.management.domain.M1DocumentVersion;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
-import java.util.UUID;
 
-public interface M1DocumentVersionRepository extends JpaRepository<M1DocumentVersion, UUID> {
-    List<M1DocumentVersion> findByProjectIdAndEctdElementIdOrderByVersionNumberDesc(UUID projectId, String ectdElementId);
+public interface M1DocumentVersionRepository extends MongoRepository<M1DocumentVersion, String> {
+    List<M1DocumentVersion> findByProjectIdAndEctdElementIdOrderByVersionNumberDesc(String projectId, String ectdElementId);
 }

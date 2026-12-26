@@ -1,64 +1,47 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.CompoundIndexes;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity
-@Table(name = "activity_logs", indexes = {
-        @Index(name = "idx_activity_user_created", columnList = "userId, createdAt"),
-        @Index(name = "idx_activity_group_created", columnList = "groupId, createdAt")
+@Document(collection = "activity_logs")
+@CompoundIndexes({
+        @CompoundIndex(name = "idx_activity_user_created", def = "{'userId': 1, 'createdAt': -1}"),
+        @CompoundIndex(name = "idx_activity_group_created", def = "{'groupId': 1, 'createdAt': -1}")
 })
-@EntityListeners(AuditingEntityListener.class)
 public class ActivityLog {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private String id = UUID.randomUUID().toString();
 
-    private UUID userId;
-
-    @Column(nullable = false, length = 150)
+    private String userId;
     private String userName;
-
-    private UUID groupId;
-
-    @Column(length = 20)
+    private String groupId;
     private String groupType;
-
-    @Column(nullable = false, length = 80)
     private String actionType;
-
-    @Column(nullable = false, length = 60)
     private String moduleSection;
-
-    @Column(nullable = false, length = 500)
     private String description;
-
-    private UUID relatedDocumentId;
-
-    private UUID relatedSubmissionId;
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    private String relatedDocumentId;
+    private String relatedSubmissionId;
     private ActivityResult result = ActivityResult.SUCCESS;
 
     @CreatedDate
-    @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
-    public UUID getId() {
+    public String getId() {
         return id;
     }
 
-    public UUID getUserId() {
+    public String getUserId() {
         return userId;
     }
 
-    public void setUserId(UUID userId) {
+    public void setUserId(String userId) {
         this.userId = userId;
     }
 
@@ -70,11 +53,11 @@ public class ActivityLog {
         this.userName = userName;
     }
 
-    public UUID getGroupId() {
+    public String getGroupId() {
         return groupId;
     }
 
-    public void setGroupId(UUID groupId) {
+    public void setGroupId(String groupId) {
         this.groupId = groupId;
     }
 
@@ -110,19 +93,19 @@ public class ActivityLog {
         this.description = description;
     }
 
-    public UUID getRelatedDocumentId() {
+    public String getRelatedDocumentId() {
         return relatedDocumentId;
     }
 
-    public void setRelatedDocumentId(UUID relatedDocumentId) {
+    public void setRelatedDocumentId(String relatedDocumentId) {
         this.relatedDocumentId = relatedDocumentId;
     }
 
-    public UUID getRelatedSubmissionId() {
+    public String getRelatedSubmissionId() {
         return relatedSubmissionId;
     }
 
-    public void setRelatedSubmissionId(UUID relatedSubmissionId) {
+    public void setRelatedSubmissionId(String relatedSubmissionId) {
         this.relatedSubmissionId = relatedSubmissionId;
     }
 

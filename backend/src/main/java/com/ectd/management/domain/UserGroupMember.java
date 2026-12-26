@@ -1,50 +1,47 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.util.UUID;
 
-@Entity
-@Table(
-        name = "user_group_members",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"user_id"})
-)
+@Document(collection = "user_group_members")
 public class UserGroupMember {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private String id = UUID.randomUUID().toString();
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "group_id", nullable = false)
-    private UserGroup group;
+    @Indexed
+    private String groupId;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "user_id", nullable = false)
-    private UserAccount user;
+    @Indexed(unique = true)
+    private String userId;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
     private GroupMemberRole groupRole = GroupMemberRole.CREATE;
 
-    public UUID getId() {
+    public String getId() {
         return id;
     }
 
-    public UserGroup getGroup() {
-        return group;
+    public void setId(String id) {
+        this.id = id;
     }
 
-    public void setGroup(UserGroup group) {
-        this.group = group;
+    public String getGroupId() {
+        return groupId;
     }
 
-    public UserAccount getUser() {
-        return user;
+    public void setGroupId(String groupId) {
+        this.groupId = groupId;
     }
 
-    public void setUser(UserAccount user) {
-        this.user = user;
+    public String getUserId() {
+        return userId;
+    }
+
+    public void setUserId(String userId) {
+        this.userId = userId;
     }
 
     public GroupMemberRole getGroupRole() {

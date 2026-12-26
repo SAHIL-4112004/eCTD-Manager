@@ -1,57 +1,42 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity
-@Table(name = "submission_documents")
-@EntityListeners(AuditingEntityListener.class)
+@Document(collection = "submission_documents")
 public class SubmissionDocument {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private String id = UUID.randomUUID().toString();
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "submission_id", nullable = false)
-    private EctdSubmission submission;
+    @Indexed
+    private String submissionId;
 
-    @Column(nullable = false)
     private int moduleNumber;
-
-    @Column(nullable = false, length = 255)
     private String fileName;
-
-    @Column(nullable = false, length = 20)
-    private String fileType; // PDF or XML
-
-    @Column(nullable = false, length = 255)
+    private String fileType;
     private String googleDriveFileId;
-
-    @Column(nullable = false, length = 500)
     private String googleDriveUrl;
-
-    @Column(nullable = false)
-    private UUID uploadedByUserId;
+    private String uploadedByUserId;
 
     @CreatedDate
-    @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
-    public UUID getId() {
+    public String getId() {
         return id;
     }
 
-    public EctdSubmission getSubmission() {
-        return submission;
+    public String getSubmissionId() {
+        return submissionId;
     }
 
-    public void setSubmission(EctdSubmission submission) {
-        this.submission = submission;
+    public void setSubmissionId(String submissionId) {
+        this.submissionId = submissionId;
     }
 
     public int getModuleNumber() {
@@ -94,11 +79,11 @@ public class SubmissionDocument {
         this.googleDriveUrl = googleDriveUrl;
     }
 
-    public UUID getUploadedByUserId() {
+    public String getUploadedByUserId() {
         return uploadedByUserId;
     }
 
-    public void setUploadedByUserId(UUID uploadedByUserId) {
+    public void setUploadedByUserId(String uploadedByUserId) {
         this.uploadedByUserId = uploadedByUserId;
     }
 

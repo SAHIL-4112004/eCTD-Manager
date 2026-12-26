@@ -1,8 +1,10 @@
 package com.ectd.management.controller;
 
+import com.ectd.management.domain.StudentBatch;
 import com.ectd.management.domain.UserAccount;
 import com.ectd.management.domain.UserGroup;
 import com.ectd.management.domain.UserGroupMember;
+import com.ectd.management.repository.StudentBatchRepository;
 import com.ectd.management.repository.UserAccountRepository;
 import com.ectd.management.repository.UserGroupMemberRepository;
 import com.ectd.management.repository.UserGroupRepository;
@@ -11,30 +13,32 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/user/groups")
 public class UserGroupController {
 
     private final UserAccountRepository userRepository;
+    private final StudentBatchRepository batchRepository;
     private final UserGroupMemberRepository groupMemberRepository;
     private final UserGroupRepository groupRepository;
 
     public UserGroupController(
             UserAccountRepository userRepository,
+            StudentBatchRepository batchRepository,
             UserGroupMemberRepository groupMemberRepository,
             UserGroupRepository groupRepository) {
         this.userRepository = userRepository;
+        this.batchRepository = batchRepository;
         this.groupMemberRepository = groupMemberRepository;
         this.groupRepository = groupRepository;
     }
 
     public record MyGroupSummary(
-            UUID id,
-            String type, // BATCH or CUSTOM
+            String id,
+            String type,
             String name,
             Integer passoutYear,
             int totalMembers,
@@ -43,7 +47,7 @@ public class UserGroupController {
     }
 
     public record GroupMemberProfile(
-            UUID id,
+            String id,
             String fullName,
             String enrollmentNumber,
             String email,
@@ -61,29 +65,35 @@ public class UserGroupController {
 
         List<MyGroupSummary> result = new ArrayList<>();
 
-        if (user.getBatch() != null) {
-            List<UserAccount> batchMembers = userRepository.findByBatchIdAndRoleName(user.getBatch().getId(), "USER");
-            result.add(new MyGroupSummary(
-                    user.getBatch().getId(),
-                    "BATCH",
-                    "Batch " + user.getBatch().getPassoutYear(),
-                    user.getBatch().getPassoutYear(),
-                    batchMembers.size(),
-                    null
-            ));
+        if (user.getBatchId() != null) {
+            StudentBatch batch = batchRepository.findById(user.getBatchId()).orElse(null);
+            if (batch != null) {
+                List<UserAccount> batchMembers = userRepository.findByBatchIdAndRoleName(batch.getId(), "USER");
+                result.add(new MyGroupSummary(
+                        batch.getId(),
+                        "BATCH",
+                        "Batch " + batch.getPassoutYear(),
+                        batch.getPassoutYear(),
+                        batchMembers.size(),
+                        null
+                ));
+            }
         }
 
         List<UserGroupMember> customMemberships = groupMemberRepository.findByUserId(user.getId());
         for (UserGroupMember membership : customMemberships) {
-            UserGroup group = membership.getGroup();
-            result.add(new MyGroupSummary(
-                    group.getId(),
-                    "CUSTOM",
-                    group.getName(),
-                    null,
-                    group.getMembers().size(),
-                    membership.getGroupRole().name()
-            ));
+            UserGroup group = groupRepository.findById(membership.getGroupId()).orElse(null);
+            if (group != null) {
+                int count = groupMemberRepository.findByGroupId(group.getId()).size();
+                result.add(new MyGroupSummary(
+                        group.getId(),
+                        "CUSTOM",
+                        group.getName(),
+                        null,
+                        count,
+                        membership.getGroupRole().name()
+                ));
+            }
         }
 
         return result;
@@ -93,7 +103,7 @@ public class UserGroupController {
     public List<GroupMemberProfile> listGroupMembers(
             @AuthenticationPrincipal UserAccount currentUser,
             @PathVariable String type,
-            @PathVariable UUID groupId,
+            @PathVariable String groupId,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String department) {
 
@@ -104,7 +114,7 @@ public class UserGroupController {
         String deptFilter = department != null ? department.trim().toLowerCase() : "";
 
         if ("BATCH".equalsIgnoreCase(type)) {
-            if (user.getBatch() == null || !user.getBatch().getId().equals(groupId)) {
+            if (user.getBatchId() == null || !user.getBatchId().equals(groupId)) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not belong to this batch");
             }
 
@@ -130,14 +140,16 @@ public class UserGroupController {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not belong to this group");
             }
 
-            UserGroup group = groupRepository.findById(groupId)
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Group not found"));
+            List<UserGroupMember> members = groupMemberRepository.findByGroupId(groupId);
+            Map<String, UserAccount> usersById = new HashMap<>();
+            userRepository.findAllById(members.stream().map(UserGroupMember::getUserId).toList())
+                    .forEach(u -> usersById.put(u.getId(), u));
 
-            return group.getMembers().stream()
-                    .filter(m -> !m.getUser().getId().equals(user.getId()))
-                    .filter(m -> matchesFilter(m.getUser(), q, deptFilter))
+            return members.stream()
+                    .filter(m -> !m.getUserId().equals(user.getId()) && usersById.containsKey(m.getUserId()))
+                    .filter(m -> matchesFilter(usersById.get(m.getUserId()), q, deptFilter))
                     .map(m -> {
-                        UserAccount u = m.getUser();
+                        UserAccount u = usersById.get(m.getUserId());
                         return new GroupMemberProfile(
                                 u.getId(),
                                 u.getFullName(),

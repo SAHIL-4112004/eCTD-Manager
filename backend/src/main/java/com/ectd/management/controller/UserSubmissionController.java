@@ -38,7 +38,7 @@ public class UserSubmissionController {
     }
 
     public record SubmissionSummary(
-            UUID id,
+            String id,
             String submissionCode,
             String submissionName,
             String projectName,
@@ -46,10 +46,10 @@ public class UserSubmissionController {
             String version,
             SubmissionStatus status,
             Instant finalizedAt,
-            UUID createdByUserId,
+            String createdByUserId,
             String createdByName,
             String createdByEnrollment,
-            UUID groupId,
+            String groupId,
             String groupName
     ) {
         public static SubmissionSummary from(EctdSubmission s) {
@@ -62,9 +62,9 @@ public class UserSubmissionController {
                     s.getVersion(),
                     s.getStatus(),
                     s.getFinalizedAt(),
-                    s.getCreatedBy().getId(),
-                    s.getCreatedBy().getFullName(),
-                    s.getCreatedBy().getEnrollmentNumber(),
+                    s.getCreatedByUserId(),
+                    s.getCreatedByName(),
+                    s.getCreatedByEnrollment(),
                     s.getGroupId(),
                     s.getGroupName()
             );
@@ -72,7 +72,7 @@ public class UserSubmissionController {
     }
 
     public record SubmissionDocumentDto(
-            UUID id,
+            String id,
             int moduleNumber,
             String fileName,
             String fileType,
@@ -108,7 +108,9 @@ public class UserSubmissionController {
 
     @GetMapping("/my")
     public List<SubmissionSummary> listMySubmissions(@AuthenticationPrincipal UserAccount currentUser) {
-        return submissionRepository.findFinalizedByCreator(currentUser.getId())
+        return submissionRepository
+                .findByCreatedByUserIdAndStatusAndModule1CompletedTrueAndModule2CompletedTrueAndModule3CompletedTrueAndModule4CompletedTrueAndModule5CompletedTrueAndFinalizedAtIsNotNullOrderByFinalizedAtDesc(
+                        currentUser.getId(), SubmissionStatus.FINALIZED)
                 .stream()
                 .map(SubmissionSummary::from)
                 .toList();
@@ -116,11 +118,13 @@ public class UserSubmissionController {
 
     @GetMapping("/group")
     public List<SubmissionSummary> listGroupSubmissions(@AuthenticationPrincipal UserAccount currentUser) {
-        Set<UUID> groupIds = getAuthorizedGroupIds(currentUser.getId());
+        Set<String> groupIds = getAuthorizedGroupIds(currentUser.getId());
         if (groupIds.isEmpty()) {
             return List.of();
         }
-        return submissionRepository.findFinalizedByGroupIds(groupIds)
+        return submissionRepository
+                .findByGroupIdInAndStatusAndModule1CompletedTrueAndModule2CompletedTrueAndModule3CompletedTrueAndModule4CompletedTrueAndModule5CompletedTrueAndFinalizedAtIsNotNullOrderByFinalizedAtDesc(
+                        groupIds, SubmissionStatus.FINALIZED)
                 .stream()
                 .map(SubmissionSummary::from)
                 .toList();
@@ -129,7 +133,7 @@ public class UserSubmissionController {
     @GetMapping("/{id}")
     public SubmissionDetail getSubmissionDetails(
             @AuthenticationPrincipal UserAccount currentUser,
-            @PathVariable UUID id) {
+            @PathVariable String id) {
 
         EctdSubmission s = submissionRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Submission not found"));
@@ -146,8 +150,8 @@ public class UserSubmissionController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Finalized submission not found");
         }
 
-        Set<UUID> groupIds = getAuthorizedGroupIds(currentUser.getId());
-        boolean isCreator = s.getCreatedBy().getId().equals(currentUser.getId());
+        Set<String> groupIds = getAuthorizedGroupIds(currentUser.getId());
+        boolean isCreator = s.getCreatedByUserId().equals(currentUser.getId());
         boolean isGroupMember = s.getGroupId() != null && groupIds.contains(s.getGroupId());
 
         if (!isCreator && !isGroupMember) {
@@ -171,8 +175,8 @@ public class UserSubmissionController {
 
         return new SubmissionDetail(
                 SubmissionSummary.from(s),
-                s.getCreatedBy().getEmail(),
-                s.getCreatedBy().getDepartment(),
+                s.getCreatedByEmail(),
+                s.getCreatedByDepartment(),
                 s.isModule1Completed(),
                 s.isModule2Completed(),
                 s.isModule3Completed(),
@@ -182,15 +186,15 @@ public class UserSubmissionController {
         );
     }
 
-    private Set<UUID> getAuthorizedGroupIds(UUID userId) {
+    private Set<String> getAuthorizedGroupIds(String userId) {
         UserAccount user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-        Set<UUID> ids = new HashSet<>();
-        if (user.getBatch() != null) {
-            ids.add(user.getBatch().getId());
+        Set<String> ids = new HashSet<>();
+        if (user.getBatchId() != null) {
+            ids.add(user.getBatchId());
         }
         for (UserGroupMember m : groupMemberRepository.findByUserId(userId)) {
-            ids.add(m.getGroup().getId());
+            ids.add(m.getGroupId());
         }
         return ids;
     }

@@ -1,24 +1,23 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.util.UUID;
 
-@Entity
-@Table(name = "publish_types")
+@Document(collection = "publish_types")
 public class PublishType {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private String id = UUID.randomUUID().toString();
 
-    @Column(nullable = false, unique = true, length = 100)
+    @Indexed(unique = true)
     private String name;
 
-    @Column(nullable = false)
     private boolean active = true;
 
-    public UUID getId() {
+    public String getId() {
         return id;
     }
 

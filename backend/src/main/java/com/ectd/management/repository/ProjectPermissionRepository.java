@@ -1,14 +1,13 @@
 package com.ectd.management.repository;
 
 import com.ectd.management.domain.ProjectPermission;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
-public interface ProjectPermissionRepository extends JpaRepository<ProjectPermission, UUID> {
-    List<ProjectPermission> findByUserId(UUID userId);
-    Optional<ProjectPermission> findByProjectIdAndUserId(UUID projectId, UUID userId);
-    boolean existsByProjectIdAndUserId(UUID projectId, UUID userId);
+public interface ProjectPermissionRepository extends MongoRepository<ProjectPermission, String> {
+    List<ProjectPermission> findByUserId(String userId);
+    Optional<ProjectPermission> findByProjectIdAndUserId(String projectId, String userId);
+    boolean existsByProjectIdAndUserId(String projectId, String userId);
 }

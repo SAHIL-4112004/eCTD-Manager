@@ -1,106 +1,69 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity
-@Table(
-        name = "projects",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"client_id", "project_name"})
-)
-@EntityListeners(AuditingEntityListener.class)
+@Document(collection = "projects")
+@CompoundIndex(name = "uk_projects_client_name", def = "{'clientId': 1, 'projectName': 1}", unique = true)
 public class Project {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private String id = UUID.randomUUID().toString();
 
-    @Column(nullable = false, unique = true, length = 50)
+    @Indexed(unique = true)
     private String projectCode;
 
-    @Column(name = "project_name", nullable = false, length = 180)
     private String projectName;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "region_id", nullable = false)
-    private RegulatoryRegion region;
+    private String regionId;
+    private String regionCode;
+    private String regionName;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "ectd_version_id", nullable = false)
-    private EctdVersion ectdVersion;
-
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "regional_package_id", nullable = false)
-    private RegionalImplementationPackage regionalPackage;
-
-    @Column(nullable = false, length = 60)
+    private String ectdVersionId;
+    private String regionalPackageId;
+    private String regionalPackageName;
     private String ectdVersionSnapshot;
-
-    @Column(nullable = false, length = 80)
     private String regionalPackageVersionSnapshot;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "publish_type_id", nullable = false)
-    private PublishType publishType;
+    private String publishTypeId;
+    private String publishTypeName;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "department_id", nullable = false)
-    private Department department;
+    private String departmentId;
+    private String departmentName;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "client_id", nullable = false)
-    private Client client;
+    private String clientId;
+    private String clientName;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "project_type_id", nullable = false)
-    private ProjectType projectType;
+    private String projectTypeId;
+    private String projectTypeName;
 
-    @Column(name = "template_name", nullable = false, length = 120)
-    private String templateName = "US-v4.0";
-
-    @Column(name = "application_center", length = 50)
-    private String applicationCenter;
-
-    @Column(name = "application_type", length = 80)
-    private String applicationType;
-
-    @Column(name = "submission_type", length = 120)
-    private String submissionType;
-
-    @Column(length = 1000)
     private String remarks;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "default_admin_id", nullable = false)
-    private UserAccount defaultAdmin;
+    private String defaultAdminId;
+    private String defaultAdminName;
 
-    @Column(nullable = false)
     private boolean copyUserRights = false;
-
-    @Column(nullable = false, length = 30)
     private String status = "ACTIVE";
-
-    @Column(nullable = false)
     private boolean isDemo = false;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "created_by_user_id", nullable = false)
-    private UserAccount createdBy;
+    @Indexed
+    private String createdByUserId;
+    private String createdByName;
 
     @CreatedDate
-    @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
     @LastModifiedDate
-    @Column(nullable = false)
     private Instant updatedAt;
 
-    public UUID getId() {
+    public String getId() {
         return id;
     }
 
@@ -120,28 +83,52 @@ public class Project {
         this.projectName = projectName;
     }
 
-    public RegulatoryRegion getRegion() {
-        return region;
+    public String getRegionId() {
+        return regionId;
     }
 
-    public void setRegion(RegulatoryRegion region) {
-        this.region = region;
+    public void setRegionId(String regionId) {
+        this.regionId = regionId;
     }
 
-    public EctdVersion getEctdVersion() {
-        return ectdVersion;
+    public String getRegionCode() {
+        return regionCode;
     }
 
-    public void setEctdVersion(EctdVersion ectdVersion) {
-        this.ectdVersion = ectdVersion;
+    public void setRegionCode(String regionCode) {
+        this.regionCode = regionCode;
     }
 
-    public RegionalImplementationPackage getRegionalPackage() {
-        return regionalPackage;
+    public String getRegionName() {
+        return regionName;
     }
 
-    public void setRegionalPackage(RegionalImplementationPackage regionalPackage) {
-        this.regionalPackage = regionalPackage;
+    public void setRegionName(String regionName) {
+        this.regionName = regionName;
+    }
+
+    public String getEctdVersionId() {
+        return ectdVersionId;
+    }
+
+    public void setEctdVersionId(String ectdVersionId) {
+        this.ectdVersionId = ectdVersionId;
+    }
+
+    public String getRegionalPackageId() {
+        return regionalPackageId;
+    }
+
+    public void setRegionalPackageId(String regionalPackageId) {
+        this.regionalPackageId = regionalPackageId;
+    }
+
+    public String getRegionalPackageName() {
+        return regionalPackageName;
+    }
+
+    public void setRegionalPackageName(String regionalPackageName) {
+        this.regionalPackageName = regionalPackageName;
     }
 
     public String getEctdVersionSnapshot() {
@@ -160,68 +147,68 @@ public class Project {
         this.regionalPackageVersionSnapshot = regionalPackageVersionSnapshot;
     }
 
-    public PublishType getPublishType() {
-        return publishType;
+    public String getPublishTypeId() {
+        return publishTypeId;
     }
 
-    public void setPublishType(PublishType publishType) {
-        this.publishType = publishType;
+    public void setPublishTypeId(String publishTypeId) {
+        this.publishTypeId = publishTypeId;
     }
 
-    public Department getDepartment() {
-        return department;
+    public String getPublishTypeName() {
+        return publishTypeName;
     }
 
-    public void setDepartment(Department department) {
-        this.department = department;
+    public void setPublishTypeName(String publishTypeName) {
+        this.publishTypeName = publishTypeName;
     }
 
-    public Client getClient() {
-        return client;
+    public String getDepartmentId() {
+        return departmentId;
     }
 
-    public void setClient(Client client) {
-        this.client = client;
+    public void setDepartmentId(String departmentId) {
+        this.departmentId = departmentId;
     }
 
-    public ProjectType getProjectType() {
-        return projectType;
+    public String getDepartmentName() {
+        return departmentName;
     }
 
-    public void setProjectType(ProjectType projectType) {
-        this.projectType = projectType;
+    public void setDepartmentName(String departmentName) {
+        this.departmentName = departmentName;
     }
 
-    public String getTemplateName() {
-        return templateName;
+    public String getClientId() {
+        return clientId;
     }
 
-    public void setTemplateName(String templateName) {
-        this.templateName = templateName;
+    public void setClientId(String clientId) {
+        this.clientId = clientId;
     }
 
-    public String getApplicationCenter() {
-        return applicationCenter;
+    public String getClientName() {
+        return clientName;
     }
 
-    public void setApplicationCenter(String applicationCenter) {
-        this.applicationCenter = applicationCenter;
+    public void setClientName(String clientName) {
+        this.clientName = clientName;
     }
 
-    public String getApplicationType() {
-        return applicationType;
+    public String getProjectTypeId() {
+        return projectTypeId;
     }
 
-    public void setApplicationType(String applicationType) {
-        this.applicationType = applicationType;
+    public void setProjectTypeId(String projectTypeId) {
+        this.projectTypeId = projectTypeId;
     }
 
-    public String getSubmissionType() {
-        return submissionType;
+    public String getProjectTypeName() {
+        return projectTypeName;
     }
 
-    public void setSubmissionType(String submissionType) {
-        this.submissionType = submissionType;
+    public void setProjectTypeName(String projectTypeName) {
+        this.projectTypeName = projectTypeName;
     }
 
     public String getRemarks() {
@@ -232,12 +219,20 @@ public class Project {
         this.remarks = remarks;
     }
 
-    public UserAccount getDefaultAdmin() {
-        return defaultAdmin;
+    public String getDefaultAdminId() {
+        return defaultAdminId;
     }
 
-    public void setDefaultAdmin(UserAccount defaultAdmin) {
-        this.defaultAdmin = defaultAdmin;
+    public void setDefaultAdminId(String defaultAdminId) {
+        this.defaultAdminId = defaultAdminId;
+    }
+
+    public String getDefaultAdminName() {
+        return defaultAdminName;
+    }
+
+    public void setDefaultAdminName(String defaultAdminName) {
+        this.defaultAdminName = defaultAdminName;
     }
 
     public boolean isCopyUserRights() {
@@ -264,12 +259,20 @@ public class Project {
         isDemo = demo;
     }
 
-    public UserAccount getCreatedBy() {
-        return createdBy;
+    public String getCreatedByUserId() {
+        return createdByUserId;
     }
 
-    public void setCreatedBy(UserAccount createdBy) {
-        this.createdBy = createdBy;
+    public void setCreatedByUserId(String createdByUserId) {
+        this.createdByUserId = createdByUserId;
+    }
+
+    public String getCreatedByName() {
+        return createdByName;
+    }
+
+    public void setCreatedByName(String createdByName) {
+        this.createdByName = createdByName;
     }
 
     public Instant getCreatedAt() {

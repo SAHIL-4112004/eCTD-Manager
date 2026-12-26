@@ -1,10 +1,8 @@
 package com.ectd.management.repository;
 
 import com.ectd.management.domain.UserGroup;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
-import java.util.UUID;
-
-public interface UserGroupRepository extends JpaRepository<UserGroup, UUID> {
+public interface UserGroupRepository extends MongoRepository<UserGroup, String> {
     boolean existsByNameIgnoreCase(String name);
 }

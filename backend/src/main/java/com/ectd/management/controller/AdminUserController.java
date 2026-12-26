@@ -2,17 +2,12 @@ package com.ectd.management.controller;
 
 import com.ectd.management.domain.*;
 import com.ectd.management.dto.UserDtos;
-import com.ectd.management.repository.RoleRepository;
-import com.ectd.management.repository.StatusAuditLogRepository;
-import com.ectd.management.repository.StudentBatchRepository;
-import com.ectd.management.repository.UserAccountRepository;
-import com.ectd.management.repository.UserGroupMemberRepository;
+import com.ectd.management.repository.*;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -20,7 +15,6 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/admin/users")
@@ -60,7 +54,7 @@ public class AdminUserController {
     }
 
     @GetMapping("/{id}")
-    public UserDtos.UserResponse getUser(@PathVariable UUID id) {
+    public UserDtos.UserResponse getUser(@PathVariable String id) {
         UserAccount user = userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         return UserDtos.UserResponse.from(user);
@@ -68,7 +62,6 @@ public class AdminUserController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Transactional
     public UserDtos.CreatedUserResponse createUser(
             @AuthenticationPrincipal UserAccount admin,
             @Valid @RequestBody UserDtos.CreateUserRequest request) {
@@ -80,7 +73,7 @@ public class AdminUserController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Enrollment Number is already registered");
         }
 
-        Role userRole = roleRepository.findByName("USER")
+        roleRepository.findByName("USER")
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "USER role not configured"));
 
         StudentBatch batch = findOrCreateBatch(request.passoutYear());
@@ -93,11 +86,11 @@ public class AdminUserController {
         user.setContactNumber(request.contactNumber().trim());
         user.setDepartment(request.department().trim());
         user.setPassoutYear(request.passoutYear());
-        user.setBatch(batch);
+        user.setBatchId(batch.getId());
         user.setStatus(request.status());
         user.setStatusUpdatedAt(Instant.now());
         user.setStatusUpdatedBy(admin.getEmail());
-        user.setRole(userRole);
+        user.setRoleName("USER");
         user.setPasswordHash(passwordEncoder.encode(tempPassword));
         user.setMustChangePassword(true);
         user.setCreatedBy(admin.getEmail());
@@ -108,9 +101,8 @@ public class AdminUserController {
     }
 
     @PutMapping("/{id}")
-    @Transactional
     public UserDtos.UserResponse updateUser(
-            @PathVariable UUID id,
+            @PathVariable String id,
             @AuthenticationPrincipal UserAccount admin,
             @Valid @RequestBody UserDtos.UpdateUserRequest request) {
 
@@ -136,7 +128,7 @@ public class AdminUserController {
         user.setContactNumber(request.contactNumber().trim());
         user.setDepartment(request.department().trim());
         user.setPassoutYear(request.passoutYear());
-        user.setBatch(batch);
+        user.setBatchId(batch.getId());
 
         if (user.getStatus() != request.status()) {
             recordIndividualAudit(admin, user, user.getStatus(), request.status(), null);
@@ -151,9 +143,8 @@ public class AdminUserController {
     }
 
     @PatchMapping("/{id}/status")
-    @Transactional
     public UserDtos.UserResponse updateStatus(
-            @PathVariable UUID id,
+            @PathVariable String id,
             @AuthenticationPrincipal UserAccount admin,
             @Valid @RequestBody UserDtos.StatusUpdateRequest request) {
 
@@ -183,7 +174,7 @@ public class AdminUserController {
 
     @PostMapping("/{id}/reset-password")
     public Map<String, String> resetTemporaryPassword(
-            @PathVariable UUID id,
+            @PathVariable String id,
             @AuthenticationPrincipal UserAccount admin) {
 
         UserAccount user = userRepository.findById(id)
@@ -200,9 +191,8 @@ public class AdminUserController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Transactional
     public void deleteUser(
-            @PathVariable UUID id,
+            @PathVariable String id,
             @AuthenticationPrincipal UserAccount admin) {
 
         UserAccount user = userRepository.findById(id)

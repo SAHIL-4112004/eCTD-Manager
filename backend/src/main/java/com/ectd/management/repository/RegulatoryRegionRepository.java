@@ -1,13 +1,12 @@
 package com.ectd.management.repository;
 
 import com.ectd.management.domain.RegulatoryRegion;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
-public interface RegulatoryRegionRepository extends JpaRepository<RegulatoryRegion, UUID> {
+public interface RegulatoryRegionRepository extends MongoRepository<RegulatoryRegion, String> {
     Optional<RegulatoryRegion> findByCode(String code);
     List<RegulatoryRegion> findByActiveTrueOrderByNameAsc();
 }

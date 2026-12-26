@@ -1,35 +1,29 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity
-@Table(name = "ectd_versions")
-@EntityListeners(AuditingEntityListener.class)
+@Document(collection = "ectd_versions")
 public class EctdVersion {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private String id = UUID.randomUUID().toString();
 
-    @Column(nullable = false, unique = true, length = 50)
+    @Indexed(unique = true)
     private String versionNumber;
 
-    @Column(length = 300)
     private String description;
-
-    @Column(nullable = false)
     private boolean active = true;
 
     @CreatedDate
-    @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
-    public UUID getId() {
+    public String getId() {
         return id;
     }
 

@@ -1,79 +1,58 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity
-@Table(name = "ectd_submissions")
-@EntityListeners(AuditingEntityListener.class)
+@Document(collection = "ectd_submissions")
 public class EctdSubmission {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private String id = UUID.randomUUID().toString();
 
-    @Column(nullable = false, unique = true, length = 60)
+    @Indexed(unique = true)
     private String submissionCode;
 
-    @Column(nullable = false, length = 200)
     private String submissionName;
-
-    @Column(nullable = false, length = 200)
     private String projectName;
-
-    @Column(nullable = false, length = 80)
     private String submissionType;
-
-    @Column(nullable = false, length = 30)
     private String version = "1.0";
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
     private SubmissionStatus status = SubmissionStatus.DRAFT;
 
-    @Column(nullable = false)
     private boolean module1Completed = false;
-
-    @Column(nullable = false)
     private boolean module2Completed = false;
-
-    @Column(nullable = false)
     private boolean module3Completed = false;
-
-    @Column(nullable = false)
     private boolean module4Completed = false;
-
-    @Column(nullable = false)
     private boolean module5Completed = false;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
-    @JoinColumn(name = "created_by_user_id", nullable = false)
-    private UserAccount createdBy;
+    @Indexed
+    private String createdByUserId;
 
-    private UUID groupId;
+    private String createdByName;
+    private String createdByEnrollment;
+    private String createdByEmail;
+    private String createdByDepartment;
 
-    @Column(length = 20)
-    private String groupType; // BATCH or CUSTOM
+    @Indexed
+    private String groupId;
 
-    @Column(length = 120)
+    private String groupType;
     private String groupName;
 
     private Instant finalizedAt;
 
     @CreatedDate
-    @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
     @LastModifiedDate
-    @Column(nullable = false)
     private Instant updatedAt;
 
-    public UUID getId() {
+    public String getId() {
         return id;
     }
 
@@ -165,19 +144,51 @@ public class EctdSubmission {
         this.module5Completed = module5Completed;
     }
 
-    public UserAccount getCreatedBy() {
-        return createdBy;
+    public String getCreatedByUserId() {
+        return createdByUserId;
     }
 
-    public void setCreatedBy(UserAccount createdBy) {
-        this.createdBy = createdBy;
+    public void setCreatedByUserId(String createdByUserId) {
+        this.createdByUserId = createdByUserId;
     }
 
-    public UUID getGroupId() {
+    public String getCreatedByName() {
+        return createdByName;
+    }
+
+    public void setCreatedByName(String createdByName) {
+        this.createdByName = createdByName;
+    }
+
+    public String getCreatedByEnrollment() {
+        return createdByEnrollment;
+    }
+
+    public void setCreatedByEnrollment(String createdByEnrollment) {
+        this.createdByEnrollment = createdByEnrollment;
+    }
+
+    public String getCreatedByEmail() {
+        return createdByEmail;
+    }
+
+    public void setCreatedByEmail(String createdByEmail) {
+        this.createdByEmail = createdByEmail;
+    }
+
+    public String getCreatedByDepartment() {
+        return createdByDepartment;
+    }
+
+    public void setCreatedByDepartment(String createdByDepartment) {
+        this.createdByDepartment = createdByDepartment;
+    }
+
+    public String getGroupId() {
         return groupId;
     }
 
-    public void setGroupId(UUID groupId) {
+    public void setGroupId(String groupId) {
         this.groupId = groupId;
     }
 

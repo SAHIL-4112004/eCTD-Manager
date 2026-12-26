@@ -1,12 +1,11 @@
 package com.ectd.management.repository;
 
 import com.ectd.management.domain.ProjectType;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
-import java.util.UUID;
 
-public interface ProjectTypeRepository extends JpaRepository<ProjectType, UUID> {
+public interface ProjectTypeRepository extends MongoRepository<ProjectType, String> {
     List<ProjectType> findByActiveTrueOrderByNameAsc();
     boolean existsByNameIgnoreCase(String name);
 }

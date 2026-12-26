@@ -27,7 +27,7 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        Role adminRole = roleRepository.findByName("ADMIN")
+        roleRepository.findByName("ADMIN")
                 .orElseGet(() -> roleRepository.save(new Role("ADMIN", "System Administrator with full user management")));
         roleRepository.findByName("USER")
                 .orElseGet(() -> roleRepository.save(new Role("USER", "Standard Regulatory User")));
@@ -42,7 +42,7 @@ public class DataSeeder implements CommandLineRunner {
             admin.setPasswordHash(passwordEncoder.encode("Admin@12345"));
             admin.setStatus(AccountStatus.ACTIVE);
             admin.setMustChangePassword(false);
-            admin.setRole(adminRole);
+            admin.setRoleName("ADMIN");
             admin.setCreatedBy("SYSTEM");
             admin.setUpdatedBy("SYSTEM");
             userRepository.save(admin);

@@ -4,12 +4,11 @@ import com.ectd.management.domain.AccountStatus;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.Instant;
-import java.util.UUID;
 
 public class BatchDtos {
 
     public record BatchSummaryResponse(
-            UUID batchId,
+            String batchId,
             int passoutYear,
             long totalStudents,
             long activeStudents,

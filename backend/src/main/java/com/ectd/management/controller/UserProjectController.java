@@ -8,7 +8,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -25,8 +24,6 @@ public class UserProjectController {
 
     private final RegulatoryRegionRepository regionRepository;
     private final RegionalImplementationPackageRepository packageRepository;
-    private final ProjectTemplateRepository templateRepository;
-    private final FdaMasterOptionRepository fdaOptionRepository;
     private final DepartmentRepository departmentRepository;
     private final ClientRepository clientRepository;
     private final ProjectTypeRepository projectTypeRepository;
@@ -44,8 +41,6 @@ public class UserProjectController {
     public UserProjectController(
             RegulatoryRegionRepository regionRepository,
             RegionalImplementationPackageRepository packageRepository,
-            ProjectTemplateRepository templateRepository,
-            FdaMasterOptionRepository fdaOptionRepository,
             DepartmentRepository departmentRepository,
             ClientRepository clientRepository,
             ProjectTypeRepository projectTypeRepository,
@@ -61,8 +56,6 @@ public class UserProjectController {
             ActivityLogService activityLogService) {
         this.regionRepository = regionRepository;
         this.packageRepository = packageRepository;
-        this.templateRepository = templateRepository;
-        this.fdaOptionRepository = fdaOptionRepository;
         this.departmentRepository = departmentRepository;
         this.clientRepository = clientRepository;
         this.projectTypeRepository = projectTypeRepository;
@@ -78,45 +71,65 @@ public class UserProjectController {
         this.activityLogService = activityLogService;
     }
 
-    public record OptionDto(UUID id, String name, String extra) {
+    public record OptionDto(String id, String name, String extra) {
+    }
+
+    public record RegionalPackageDto(
+            String id,
+            String ectdVersionId,
+            String ectdVersionNumber,
+            String packageName,
+            String packageVersion,
+            String m1GuideReference,
+            String controlledVocabularyReference,
+            String validationSpecReference,
+            String oidReference,
+            boolean supportsV322Transition
+    ) {
+        public static RegionalPackageDto from(RegionalImplementationPackage p) {
+            return new RegionalPackageDto(
+                    p.getId(),
+                    p.getEctdVersionId(),
+                    p.getEctdVersionNumber(),
+                    p.getPackageName(),
+                    p.getPackageVersion(),
+                    p.getM1GuideReference(),
+                    p.getControlledVocabularyReference(),
+                    p.getValidationSpecReference(),
+                    p.getOidReference(),
+                    p.isSupportsV322Transition()
+            );
+        }
     }
 
     public record ProjectConfigOptionsResponse(
             List<RegulatoryRegion> regions,
-            List<OptionDto> templates,
-            List<OptionDto> publishTypes,
             List<OptionDto> departments,
             List<OptionDto> clients,
+            List<OptionDto> publishTypes,
             List<OptionDto> projectTypes,
-            List<OptionDto> fdaCenters,
-            List<OptionDto> fdaApplications,
-            List<OptionDto> fdaSubmissions,
             List<OptionDto> admins
     ) {
     }
 
     public record CreateProjectRequest(
             @NotBlank(message = "Project Name is required") String projectName,
-            @NotNull(message = "Template Name is required") UUID templateId,
-            @NotNull(message = "Publish Type is required") UUID publishTypeId,
-            @NotNull(message = "Region is required") UUID regionId,
-            @NotNull(message = "Department is required") UUID departmentId,
-            @NotNull(message = "Client is required") UUID clientId,
-            @NotNull(message = "Project Type is required") UUID projectTypeId,
-            String applicationCenter,
-            String applicationType,
-            String submissionType,
+            @NotBlank(message = "Region is required") String regionId,
+            @NotBlank(message = "eCTD Implementation Package is required") String regionalPackageId,
+            @NotBlank(message = "Publish Type is required") String publishTypeId,
+            @NotBlank(message = "Department is required") String departmentId,
+            @NotBlank(message = "Client is required") String clientId,
+            @NotBlank(message = "Project Type is required") String projectTypeId,
             String remarks,
-            @NotNull(message = "Default Admin is required") UUID defaultAdminId,
+            @NotBlank(message = "Default Admin is required") String defaultAdminId,
             @NotNull(message = "Copy User Rights selection is required") Boolean copyUserRights
     ) {
     }
 
     public record ProjectSummaryDto(
-            UUID id,
+            String id,
             String projectCode,
             String projectName,
-            String templateName,
             String regionCode,
             String regionName,
             String ectdVersion,
@@ -126,9 +139,6 @@ public class UserProjectController {
             String department,
             String client,
             String projectType,
-            String applicationCenter,
-            String applicationType,
-            String submissionType,
             String createdByName,
             String defaultAdminName,
             String status,
@@ -142,21 +152,17 @@ public class UserProjectController {
                     p.getId(),
                     p.getProjectCode(),
                     p.getProjectName(),
-                    p.getTemplateName(),
-                    p.getRegion().getCode(),
-                    p.getRegion().getName(),
+                    p.getRegionCode(),
+                    p.getRegionName(),
                     p.getEctdVersionSnapshot(),
                     p.getRegionalPackageVersionSnapshot(),
-                    p.getRegionalPackage().getPackageName(),
-                    p.getPublishType().getName(),
-                    p.getDepartment().getName(),
-                    p.getClient().getName(),
-                    p.getProjectType().getName(),
-                    p.getApplicationCenter(),
-                    p.getApplicationType(),
-                    p.getSubmissionType(),
-                    p.getCreatedBy().getFullName(),
-                    p.getDefaultAdmin().getFullName(),
+                    p.getRegionalPackageName(),
+                    p.getPublishTypeName(),
+                    p.getDepartmentName(),
+                    p.getClientName(),
+                    p.getProjectTypeName(),
+                    p.getCreatedByName(),
+                    p.getDefaultAdminName(),
                     p.getStatus(),
                     p.isDemo(),
                     p.isCopyUserRights(),
@@ -168,45 +174,32 @@ public class UserProjectController {
 
     @GetMapping("/project-config/options")
     public ProjectConfigOptionsResponse getConfigOptions() {
-        List<String> regionOrder = List.of("US_FDA", "EU_EMA", "JP_PMDA");
-        List<RegulatoryRegion> regions = regionRepository.findByActiveTrueOrderByNameAsc().stream()
-                .sorted(Comparator.comparingInt(r -> {
-                    int idx = regionOrder.indexOf(r.getCode());
-                    return idx >= 0 ? idx : 99;
-                }))
-                .toList();
-
-        List<OptionDto> templates = templateRepository.findByActiveTrueOrderBySortOrderAsc().stream()
-                .map(t -> new OptionDto(t.getId(), t.getName(), t.getEctdVersionNumber())).toList();
-        List<OptionDto> publishTypes = publishTypeRepository.findByActiveTrueOrderByNameAsc().stream()
-                .map(p -> new OptionDto(p.getId(), p.getName(), null)).toList();
+        List<RegulatoryRegion> regions = regionRepository.findByActiveTrueOrderByNameAsc();
         List<OptionDto> departments = departmentRepository.findByActiveTrueOrderByNameAsc().stream()
                 .map(d -> new OptionDto(d.getId(), d.getName(), d.getCode())).toList();
         List<OptionDto> clients = clientRepository.findByActiveTrueOrderByNameAsc().stream()
                 .map(c -> new OptionDto(c.getId(), c.getName(), c.getCode())).toList();
+        List<OptionDto> publishTypes = publishTypeRepository.findByActiveTrueOrderByNameAsc().stream()
+                .map(p -> new OptionDto(p.getId(), p.getName(), null)).toList();
         List<OptionDto> projectTypes = projectTypeRepository.findByActiveTrueOrderByNameAsc().stream()
                 .map(p -> new OptionDto(p.getId(), p.getName(), null)).toList();
-
-        List<OptionDto> fdaCenters = fdaOptionRepository.findByCategoryAndActiveTrueOrderBySortOrderAsc("CENTER").stream()
-                .map(o -> new OptionDto(o.getId(), o.getName(), null)).toList();
-        List<OptionDto> fdaApplications = fdaOptionRepository.findByCategoryAndActiveTrueOrderBySortOrderAsc("APPLICATION").stream()
-                .map(o -> new OptionDto(o.getId(), o.getName(), null)).toList();
-        List<OptionDto> fdaSubmissions = fdaOptionRepository.findByCategoryAndActiveTrueOrderBySortOrderAsc("SUBMISSION").stream()
-                .map(o -> new OptionDto(o.getId(), o.getName(), null)).toList();
-
         List<OptionDto> admins = userRepository.findByRoleNameOrderByFullNameAsc("ADMIN").stream()
                 .filter(a -> a.getStatus() == AccountStatus.ACTIVE)
                 .map(a -> new OptionDto(a.getId(), a.getFullName(), a.getEmail())).toList();
 
-        return new ProjectConfigOptionsResponse(
-                regions, templates, publishTypes, departments, clients, projectTypes,
-                fdaCenters, fdaApplications, fdaSubmissions, admins
-        );
+        return new ProjectConfigOptionsResponse(regions, departments, clients, publishTypes, projectTypes, admins);
+    }
+
+    @GetMapping("/project-config/regions/{regionId}/packages")
+    public List<RegionalPackageDto> getRegionPackages(@PathVariable String regionId) {
+        return packageRepository.findByRegionIdAndActiveTrueOrderByCreatedAtDesc(regionId)
+                .stream()
+                .map(RegionalPackageDto::from)
+                .toList();
     }
 
     @PostMapping("/projects")
     @ResponseStatus(HttpStatus.CREATED)
-    @Transactional
     public ProjectSummaryDto createProject(
             @AuthenticationPrincipal UserAccount currentUser,
             @Valid @RequestBody CreateProjectRequest req) {
@@ -216,37 +209,14 @@ public class UserProjectController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Project name already exists for this client");
         }
 
-        ProjectTemplate template = templateRepository.findById(req.templateId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid template selected"));
-
         RegulatoryRegion region = regionRepository.findById(req.regionId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid regulatory region"));
 
-        List<RegionalImplementationPackage> regionPackages = packageRepository
-                .findByRegionIdAndActiveTrueOrderByCreatedAtDesc(region.getId());
-        if (regionPackages.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No implementation package configured for selected region");
-        }
+        RegionalImplementationPackage pkg = packageRepository.findById(req.regionalPackageId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid regional implementation package"));
 
-        RegionalImplementationPackage pkg = regionPackages.stream()
-                .filter(p -> p.getEctdVersion().getVersionNumber().equals(template.getEctdVersionNumber()))
-                .findFirst()
-                .orElse(regionPackages.get(0));
-
-        boolean isUsFda = "US_FDA".equals(region.getCode());
-        String center = req.applicationCenter() != null ? req.applicationCenter().trim() : null;
-        String appType = req.applicationType() != null ? req.applicationType().trim() : null;
-        String subType = req.submissionType() != null ? req.submissionType().trim() : null;
-
-        if (isUsFda) {
-            if (center == null || center.isBlank() || appType == null || appType.isBlank() || subType == null || subType.isBlank()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Center, Application, and Submission are required for US (FDA) projects");
-            }
-        } else {
-            center = null;
-            appType = null;
-            subType = null;
+        if (!pkg.getRegionId().equals(region.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected implementation package does not belong to the chosen region");
         }
 
         PublishType publishType = publishTypeRepository.findById(req.publishTypeId())
@@ -260,48 +230,53 @@ public class UserProjectController {
 
         UserAccount defaultAdmin = userRepository.findById(req.defaultAdminId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid Default Admin"));
-        if (!"ADMIN".equals(defaultAdmin.getRole().getName()) || defaultAdmin.getStatus() != AccountStatus.ACTIVE) {
+        if (!"ADMIN".equals(defaultAdmin.getRoleName()) || defaultAdmin.getStatus() != AccountStatus.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected Default Admin must be an active administrator");
         }
 
         Project project = new Project();
         project.setProjectCode(generateUniqueProjectCode());
         project.setProjectName(trimmedName);
-        project.setTemplateName(template.getName());
-        project.setRegion(region);
-        project.setEctdVersion(pkg.getEctdVersion());
-        project.setRegionalPackage(pkg);
-        project.setEctdVersionSnapshot(template.getEctdVersionNumber());
+        project.setRegionId(region.getId());
+        project.setRegionCode(region.getCode());
+        project.setRegionName(region.getName());
+        project.setEctdVersionId(pkg.getEctdVersionId());
+        project.setRegionalPackageId(pkg.getId());
+        project.setRegionalPackageName(pkg.getPackageName());
+        project.setEctdVersionSnapshot(pkg.getEctdVersionNumber());
         project.setRegionalPackageVersionSnapshot(pkg.getPackageVersion());
-        project.setPublishType(publishType);
-        project.setDepartment(department);
-        project.setClient(client);
-        project.setProjectType(projectType);
-        project.setApplicationCenter(center);
-        project.setApplicationType(appType);
-        project.setSubmissionType(subType);
+        project.setPublishTypeId(publishType.getId());
+        project.setPublishTypeName(publishType.getName());
+        project.setDepartmentId(department.getId());
+        project.setDepartmentName(department.getName());
+        project.setClientId(client.getId());
+        project.setClientName(client.getName());
+        project.setProjectTypeId(projectType.getId());
+        project.setProjectTypeName(projectType.getName());
         project.setRemarks(req.remarks() != null ? req.remarks().trim() : null);
-        project.setDefaultAdmin(defaultAdmin);
+        project.setDefaultAdminId(defaultAdmin.getId());
+        project.setDefaultAdminName(defaultAdmin.getFullName());
         project.setCopyUserRights(req.copyUserRights());
         project.setStatus("ACTIVE");
-        project.setCreatedBy(currentUser);
+        project.setCreatedByUserId(currentUser.getId());
+        project.setCreatedByName(currentUser.getFullName());
 
         Project saved = projectRepository.save(project);
 
         ProjectAdmin pa = new ProjectAdmin();
-        pa.setProject(saved);
-        pa.setAdminUser(defaultAdmin);
+        pa.setProjectId(saved.getId());
+        pa.setAdminUserId(defaultAdmin.getId());
         projectAdminRepository.save(pa);
 
         ProjectMember creatorMember = new ProjectMember();
-        creatorMember.setProject(saved);
-        creatorMember.setUser(currentUser);
+        creatorMember.setProjectId(saved.getId());
+        creatorMember.setUserId(currentUser.getId());
         creatorMember.setMemberRole("CREATOR");
         projectMemberRepository.save(creatorMember);
 
         ProjectPermission creatorPerm = new ProjectPermission();
-        creatorPerm.setProject(saved);
-        creatorPerm.setUser(currentUser);
+        creatorPerm.setProjectId(saved.getId());
+        creatorPerm.setUserId(currentUser.getId());
         creatorPerm.setCanView(true);
         creatorPerm.setCanEdit(true);
         creatorPerm.setCanManageDocs(req.copyUserRights());
@@ -312,7 +287,7 @@ public class UserProjectController {
         ProjectAuditLog audit = new ProjectAuditLog();
         audit.setProjectId(saved.getId());
         audit.setActionType("PROJECT_CREATED");
-        audit.setDescription("Created project " + saved.getProjectCode() + " (" + region.getCode() + " / " + template.getName() + ")");
+        audit.setDescription("Created project " + saved.getProjectCode() + " (" + region.getCode() + " / " + pkg.getPackageVersion() + ")");
         audit.setPerformedBy(currentUser.getEmail());
         projectAuditLogRepository.save(audit);
 
@@ -325,7 +300,7 @@ public class UserProjectController {
 
     @GetMapping("/projects/my")
     public List<ProjectSummaryDto> listMyProjects(@AuthenticationPrincipal UserAccount currentUser) {
-        return projectRepository.findByCreatedByIdOrderByCreatedAtDesc(currentUser.getId())
+        return projectRepository.findByCreatedByUserIdOrderByCreatedAtDesc(currentUser.getId())
                 .stream()
                 .map(ProjectSummaryDto::from)
                 .toList();
@@ -333,18 +308,22 @@ public class UserProjectController {
 
     @GetMapping("/projects/shared")
     public List<ProjectSummaryDto> listSharedProjects(@AuthenticationPrincipal UserAccount currentUser) {
-        Map<UUID, Project> shared = new LinkedHashMap<>();
+        Set<String> sharedIds = new LinkedHashSet<>();
         for (ProjectMember m : projectMemberRepository.findByUserId(currentUser.getId())) {
-            if (!m.getProject().getCreatedBy().getId().equals(currentUser.getId())) {
-                shared.put(m.getProject().getId(), m.getProject());
-            }
+            sharedIds.add(m.getProjectId());
         }
         for (ProjectPermission p : projectPermissionRepository.findByUserId(currentUser.getId())) {
-            if (p.isCanView() && !p.getProject().getCreatedBy().getId().equals(currentUser.getId())) {
-                shared.put(p.getProject().getId(), p.getProject());
+            if (p.isCanView()) {
+                sharedIds.add(p.getProjectId());
             }
         }
-        return shared.values().stream()
+        List<Project> list = new ArrayList<>();
+        projectRepository.findAllById(sharedIds).forEach(p -> {
+            if (!p.getCreatedByUserId().equals(currentUser.getId())) {
+                list.add(p);
+            }
+        });
+        return list.stream()
                 .sorted(Comparator.comparing(Project::getCreatedAt).reversed())
                 .map(ProjectSummaryDto::from)
                 .toList();
@@ -353,12 +332,12 @@ public class UserProjectController {
     @GetMapping("/projects/{id}")
     public ProjectSummaryDto getProject(
             @AuthenticationPrincipal UserAccount currentUser,
-            @PathVariable UUID id) {
+            @PathVariable String id) {
         Project project = projectRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
 
-        boolean authorized = project.getCreatedBy().getId().equals(currentUser.getId())
-                || project.getDefaultAdmin().getId().equals(currentUser.getId())
+        boolean authorized = project.getCreatedByUserId().equals(currentUser.getId())
+                || project.getDefaultAdminId().equals(currentUser.getId())
                 || projectMemberRepository.existsByProjectIdAndUserId(id, currentUser.getId())
                 || projectPermissionRepository.existsByProjectIdAndUserId(id, currentUser.getId());
 
@@ -369,9 +348,8 @@ public class UserProjectController {
     }
 
     @PostMapping("/projects/demo")
-    @Transactional
     public ProjectSummaryDto createOrGetDemoProject(@AuthenticationPrincipal UserAccount currentUser) {
-        Optional<Project> existing = projectRepository.findByCreatedByIdOrderByCreatedAtDesc(currentUser.getId())
+        Optional<Project> existing = projectRepository.findByCreatedByUserIdOrderByCreatedAtDesc(currentUser.getId())
                 .stream()
                 .filter(p -> p.isDemo() && "DEMO_US_eCTD_Project".equals(p.getProjectName()))
                 .findFirst();
@@ -384,7 +362,7 @@ public class UserProjectController {
 
         RegionalImplementationPackage pkg = packageRepository.findByRegionIdAndActiveTrueOrderByCreatedAtDesc(us.getId())
                 .stream()
-                .filter(p -> "4.0".equals(p.getEctdVersion().getVersionNumber()))
+                .filter(p -> "4.0".equals(p.getEctdVersionNumber()))
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "USA eCTD v4.0 package not configured"));
 
@@ -418,47 +396,62 @@ public class UserProjectController {
         ProjectType demoProjectType = projectTypeRepository.findAll().stream()
                 .filter(pt -> "eCTD".equalsIgnoreCase(pt.getName()))
                 .findFirst()
-                .orElseThrow();
+                .orElseGet(() -> {
+                    ProjectType pt = new ProjectType();
+                    pt.setName("eCTD");
+                    pt.setActive(false);
+                    return projectTypeRepository.save(pt);
+                });
 
         PublishType demoPublishType = publishTypeRepository.findAll().stream()
-                .filter(pt -> "eCTD".equalsIgnoreCase(pt.getName()))
+                .filter(pt -> "eCTD v4.0".equalsIgnoreCase(pt.getName()))
                 .findFirst()
-                .orElseThrow();
+                .orElseGet(() -> {
+                    PublishType pt = new PublishType();
+                    pt.setName("eCTD v4.0");
+                    pt.setActive(false);
+                    return publishTypeRepository.save(pt);
+                });
 
         Project project = new Project();
         project.setProjectCode(generateUniqueProjectCode());
         project.setProjectName("DEMO_US_eCTD_Project");
-        project.setTemplateName("US-v4.0");
-        project.setRegion(us);
-        project.setEctdVersion(pkg.getEctdVersion());
-        project.setRegionalPackage(pkg);
+        project.setRegionId(us.getId());
+        project.setRegionCode(us.getCode());
+        project.setRegionName(us.getName());
+        project.setEctdVersionId(pkg.getEctdVersionId());
+        project.setRegionalPackageId(pkg.getId());
+        project.setRegionalPackageName(pkg.getPackageName());
         project.setEctdVersionSnapshot("4.0");
         project.setRegionalPackageVersionSnapshot(pkg.getPackageVersion());
-        project.setPublishType(demoPublishType);
-        project.setDepartment(demoDept);
-        project.setClient(demoClient);
-        project.setProjectType(demoProjectType);
-        project.setApplicationCenter("CDER");
-        project.setApplicationType("IND");
-        project.setSubmissionType("Original (sequence 0000)");
+        project.setPublishTypeId(demoPublishType.getId());
+        project.setPublishTypeName(demoPublishType.getName());
+        project.setDepartmentId(demoDept.getId());
+        project.setDepartmentName(demoDept.getName());
+        project.setClientId(demoClient.getId());
+        project.setClientName(demoClient.getName());
+        project.setProjectTypeId(demoProjectType.getId());
+        project.setProjectTypeName(demoProjectType.getName());
         project.setRemarks("Dedicated Demo eCTD Project for USA (FDA) Module 1 exploration and testing.");
-        project.setDefaultAdmin(defaultAdmin);
+        project.setDefaultAdminId(defaultAdmin.getId());
+        project.setDefaultAdminName(defaultAdmin.getFullName());
         project.setCopyUserRights(false);
         project.setStatus("DEMO");
         project.setDemo(true);
-        project.setCreatedBy(currentUser);
+        project.setCreatedByUserId(currentUser.getId());
+        project.setCreatedByName(currentUser.getFullName());
 
         Project saved = projectRepository.save(project);
 
         ProjectMember creatorMember = new ProjectMember();
-        creatorMember.setProject(saved);
-        creatorMember.setUser(currentUser);
+        creatorMember.setProjectId(saved.getId());
+        creatorMember.setUserId(currentUser.getId());
         creatorMember.setMemberRole("CREATOR");
         projectMemberRepository.save(creatorMember);
 
         ProjectPermission perm = new ProjectPermission();
-        perm.setProject(saved);
-        perm.setUser(currentUser);
+        perm.setProjectId(saved.getId());
+        perm.setUserId(currentUser.getId());
         perm.setCanView(true);
         perm.setCanEdit(true);
         perm.setCanManageDocs(true);
@@ -474,17 +467,16 @@ public class UserProjectController {
     }
 
     @PostMapping("/projects/{id}/reset-demo")
-    @Transactional
     public Map<String, String> resetDemoProject(
             @AuthenticationPrincipal UserAccount currentUser,
-            @PathVariable UUID id) {
+            @PathVariable String id) {
         Project project = projectRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
 
         if (!project.isDemo()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only demo projects can be reset");
         }
-        if (!project.getCreatedBy().getId().equals(currentUser.getId())) {
+        if (!project.getCreatedByUserId().equals(currentUser.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only reset your own demo project");
         }
 

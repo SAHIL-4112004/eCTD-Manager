@@ -1,14 +1,15 @@
 package com.ectd.management.repository;
 
 import com.ectd.management.domain.UserGroupMember;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
-import java.util.UUID;
 
-public interface UserGroupMemberRepository extends JpaRepository<UserGroupMember, UUID> {
-    List<UserGroupMember> findByGroupIdNot(UUID groupId);
-    List<UserGroupMember> findByUserId(UUID userId);
-    boolean existsByGroupIdAndUserId(UUID groupId, UUID userId);
-    void deleteByUserId(UUID userId);
+public interface UserGroupMemberRepository extends MongoRepository<UserGroupMember, String> {
+    List<UserGroupMember> findByGroupId(String groupId);
+    List<UserGroupMember> findByGroupIdNot(String groupId);
+    List<UserGroupMember> findByUserId(String userId);
+    boolean existsByGroupIdAndUserId(String groupId, String userId);
+    void deleteByGroupId(String groupId);
+    void deleteByUserId(String userId);
 }

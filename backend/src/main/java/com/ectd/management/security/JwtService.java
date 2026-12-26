@@ -29,8 +29,8 @@ public class JwtService {
         Date expiry = new Date(now.getTime() + expirationMs);
         return Jwts.builder()
                 .subject(user.getEmail())
-                .claim("userId", user.getId().toString())
-                .claim("role", user.getRole().getName())
+                .claim("userId", user.getId())
+                .claim("role", user.getRoleName())
                 .claim("tokenVersion", user.getTokenVersion())
                 .issuedAt(now)
                 .expiration(expiry)

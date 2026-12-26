@@ -5,7 +5,6 @@ import com.ectd.management.domain.UserAccount;
 import jakarta.validation.constraints.*;
 
 import java.time.Instant;
-import java.util.UUID;
 
 public class UserDtos {
 
@@ -44,14 +43,14 @@ public class UserDtos {
     }
 
     public record UserResponse(
-            UUID id,
+            String id,
             String fullName,
             String enrollmentNumber,
             String email,
             String contactNumber,
             String department,
             Integer passoutYear,
-            UUID batchId,
+            String batchId,
             AccountStatus status,
             String statusReason,
             Instant statusUpdatedAt,
@@ -72,12 +71,12 @@ public class UserDtos {
                     u.getContactNumber(),
                     u.getDepartment(),
                     u.getPassoutYear(),
-                    u.getBatch() != null ? u.getBatch().getId() : null,
+                    u.getBatchId(),
                     u.getStatus(),
                     u.getStatusReason(),
                     u.getStatusUpdatedAt(),
                     u.getStatusUpdatedBy(),
-                    u.getRole().getName(),
+                    u.getRoleName(),
                     u.isMustChangePassword(),
                     u.getCreatedBy(),
                     u.getUpdatedBy(),

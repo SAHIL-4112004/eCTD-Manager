@@ -1,34 +1,32 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.util.UUID;
 
-@Entity
-@Table(
-        name = "fda_master_options",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"category", "name"})
-)
+@Document(collection = "fda_master_options")
+@CompoundIndex(name = "category_name_idx", def = "{'category': 1, 'name': 1}", unique = true)
 public class FdaMasterOption {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private String id = UUID.randomUUID().toString();
 
-    @Column(nullable = false, length = 40)
     private String category; // CENTER, APPLICATION, SUBMISSION
 
-    @Column(nullable = false, length = 150)
     private String name;
 
-    @Column(nullable = false)
     private int sortOrder = 0;
 
-    @Column(nullable = false)
     private boolean active = true;
 
-    public UUID getId() {
+    public String getId() {
         return id;
+    }
+
+    public void setId(String id) {
+        this.id = id;
     }
 
     public String getCategory() {

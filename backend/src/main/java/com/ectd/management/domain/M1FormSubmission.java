@@ -1,58 +1,44 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity
-@Table(name = "m1_form_submissions")
-@EntityListeners(AuditingEntityListener.class)
+@Document(collection = "m1_form_submissions")
 public class M1FormSubmission {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private String id = UUID.randomUUID().toString();
 
-    @Column(nullable = false)
-    private UUID projectId;
+    @Indexed
+    private String projectId;
 
-    @Column(nullable = false, length = 180)
     private String ectdElementId = "m1-1-forms";
-
-    @Column(nullable = false, length = 80)
     private String formType;
-
-    @Column(nullable = false, length = 2000)
     private String formDataJson;
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
     private M1DocumentStatus status = M1DocumentStatus.UPLOADED;
-
-    @Column(nullable = false, length = 150)
     private String submittedByEmail;
 
     @CreatedDate
-    @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
     @LastModifiedDate
-    @Column(nullable = false)
     private Instant updatedAt;
 
-    public UUID getId() {
+    public String getId() {
         return id;
     }
 
-    public UUID getProjectId() {
+    public String getProjectId() {
         return projectId;
     }
 
-    public void setProjectId(UUID projectId) {
+    public void setProjectId(String projectId) {
         this.projectId = projectId;
     }
 

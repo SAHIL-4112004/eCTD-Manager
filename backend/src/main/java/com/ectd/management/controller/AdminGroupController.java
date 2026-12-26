@@ -12,7 +12,6 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -38,19 +37,22 @@ public class AdminGroupController {
 
     @GetMapping
     public List<GroupDtos.GroupResponse> listGroups() {
+        Map<String, UserAccount> usersById = userRepository.findAll()
+                .stream()
+                .collect(Collectors.toMap(UserAccount::getId, u -> u));
         return groupRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt"))
                 .stream()
-                .map(GroupDtos.GroupResponse::from)
+                .map(g -> GroupDtos.GroupResponse.from(g, memberRepository.findByGroupId(g.getId()), usersById))
                 .toList();
     }
 
     @GetMapping("/available-users")
-    public List<UserDtos.UserResponse> listAvailableUsers(@RequestParam(required = false) UUID excludeGroupId) {
-        Set<UUID> assignedUserIds = (excludeGroupId == null
+    public List<UserDtos.UserResponse> listAvailableUsers(@RequestParam(required = false) String excludeGroupId) {
+        Set<String> assignedUserIds = (excludeGroupId == null || excludeGroupId.isBlank()
                 ? memberRepository.findAll()
                 : memberRepository.findByGroupIdNot(excludeGroupId))
                 .stream()
-                .map(m -> m.getUser().getId())
+                .map(UserGroupMember::getUserId)
                 .collect(Collectors.toSet());
 
         return userRepository.findAll(Sort.by(Sort.Direction.ASC, "fullName"))
@@ -62,7 +64,6 @@ public class AdminGroupController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Transactional
     public GroupDtos.GroupResponse createGroup(
             @AuthenticationPrincipal UserAccount admin,
             @Valid @RequestBody GroupDtos.GroupRequest request) {
@@ -79,16 +80,20 @@ public class AdminGroupController {
         group.setCreatedBy(admin.getEmail());
         group.setUpdatedBy(admin.getEmail());
 
-        List<UserGroupMember> members = buildAndValidateMembers(group, request.members(), request.maxMembers(), null);
-        group.getMembers().addAll(members);
+        UserGroup saved = groupRepository.save(group);
+        List<UserGroupMember> members = buildAndValidateMembers(saved.getId(), request.members(), request.maxMembers(), null);
+        memberRepository.saveAll(members);
 
-        return GroupDtos.GroupResponse.from(groupRepository.save(group));
+        Map<String, UserAccount> usersById = userRepository.findAllById(
+                members.stream().map(UserGroupMember::getUserId).toList())
+                .stream().collect(Collectors.toMap(UserAccount::getId, u -> u));
+
+        return GroupDtos.GroupResponse.from(saved, members, usersById);
     }
 
     @PutMapping("/{id}")
-    @Transactional
     public GroupDtos.GroupResponse updateGroup(
-            @PathVariable UUID id,
+            @PathVariable String id,
             @AuthenticationPrincipal UserAccount admin,
             @Valid @RequestBody GroupDtos.GroupRequest request) {
 
@@ -105,31 +110,35 @@ public class AdminGroupController {
         group.setMaxMembers(request.maxMembers());
         group.setUpdatedBy(admin.getEmail());
 
-        group.getMembers().clear();
-        groupRepository.flush();
+        List<UserGroupMember> members = buildAndValidateMembers(group.getId(), request.members(), request.maxMembers(), id);
+        memberRepository.deleteByGroupId(id);
+        memberRepository.saveAll(members);
 
-        List<UserGroupMember> members = buildAndValidateMembers(group, request.members(), request.maxMembers(), id);
-        group.getMembers().addAll(members);
+        UserGroup saved = groupRepository.save(group);
+        Map<String, UserAccount> usersById = userRepository.findAllById(
+                members.stream().map(UserGroupMember::getUserId).toList())
+                .stream().collect(Collectors.toMap(UserAccount::getId, u -> u));
 
-        return GroupDtos.GroupResponse.from(groupRepository.save(group));
+        return GroupDtos.GroupResponse.from(saved, members, usersById);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteGroup(@PathVariable UUID id) {
+    public void deleteGroup(@PathVariable String id) {
         if (!groupRepository.existsById(id)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Group not found");
         }
+        memberRepository.deleteByGroupId(id);
         groupRepository.deleteById(id);
     }
 
     private List<UserGroupMember> buildAndValidateMembers(
-            UserGroup group,
+            String groupId,
             List<GroupDtos.GroupMemberInput> memberInputs,
             int maxMembers,
-            UUID currentGroupId) {
+            String currentGroupId) {
 
-        Map<UUID, GroupDtos.GroupMemberInput> uniqueByUserId = new LinkedHashMap<>();
+        Map<String, GroupDtos.GroupMemberInput> uniqueByUserId = new LinkedHashMap<>();
         for (GroupDtos.GroupMemberInput input : memberInputs) {
             uniqueByUserId.put(input.userId(), input);
         }
@@ -141,14 +150,14 @@ public class AdminGroupController {
             );
         }
 
-        Set<UUID> assignedInOtherGroups = (currentGroupId == null
+        Set<String> assignedInOtherGroups = (currentGroupId == null
                 ? memberRepository.findAll()
                 : memberRepository.findByGroupIdNot(currentGroupId))
                 .stream()
-                .map(m -> m.getUser().getId())
+                .map(UserGroupMember::getUserId)
                 .collect(Collectors.toSet());
 
-        for (UUID userId : uniqueByUserId.keySet()) {
+        for (String userId : uniqueByUserId.keySet()) {
             if (assignedInOtherGroups.contains(userId)) {
                 throw new ResponseStatusException(
                         HttpStatus.CONFLICT,
@@ -157,10 +166,8 @@ public class AdminGroupController {
             }
         }
 
-        Map<UUID, UserAccount> foundUsers = userRepository.findAllById(uniqueByUserId.keySet())
-                .stream()
-                .collect(Collectors.toMap(UserAccount::getId, u -> u));
-
+        List<UserAccount> foundUsers = new ArrayList<>();
+        userRepository.findAllById(uniqueByUserId.keySet()).forEach(foundUsers::add);
         if (foundUsers.size() != uniqueByUserId.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "One or more selected users were not found");
         }
@@ -168,8 +175,8 @@ public class AdminGroupController {
         List<UserGroupMember> result = new ArrayList<>();
         for (GroupDtos.GroupMemberInput input : uniqueByUserId.values()) {
             UserGroupMember member = new UserGroupMember();
-            member.setGroup(group);
-            member.setUser(foundUsers.get(input.userId()));
+            member.setGroupId(groupId);
+            member.setUserId(input.userId());
             member.setGroupRole(input.role());
             result.add(member);
         }

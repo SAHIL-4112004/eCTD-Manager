@@ -1,9 +1,7 @@
 package com.ectd.management.repository;
 
 import com.ectd.management.domain.ProfileAuditLog;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
-import java.util.UUID;
-
-public interface ProfileAuditLogRepository extends JpaRepository<ProfileAuditLog, UUID> {
+public interface ProfileAuditLogRepository extends MongoRepository<ProfileAuditLog, String> {
 }

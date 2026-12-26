@@ -12,7 +12,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -60,7 +59,7 @@ public class UsaM1Controller {
     }
 
     public record M1DocumentDto(
-            UUID documentId,
+            String documentId,
             String ectdElementId,
             String originalFilename,
             String storedFilename,
@@ -72,7 +71,7 @@ public class UsaM1Controller {
             Instant uploadedAt,
             int documentVersion,
             boolean isCurrentVersion,
-            UUID previousVersionId,
+            String previousVersionId,
             M1DocumentStatus documentStatus
     ) {
         public static M1DocumentDto from(M1Document d) {
@@ -85,7 +84,7 @@ public class UsaM1Controller {
                     d.getFileSize(),
                     d.getGoogleDriveFileId(),
                     d.getGoogleDriveFolderId(),
-                    d.getUploadedBy().getFullName(),
+                    d.getUploadedByName(),
                     d.getUploadedAt(),
                     d.getDocumentVersion(),
                     d.isCurrentVersion(),
@@ -110,7 +109,7 @@ public class UsaM1Controller {
     }
 
     public record M1TreeResponse(
-            UUID projectId,
+            String projectId,
             String projectCode,
             String projectName,
             boolean isDemo,
@@ -132,7 +131,7 @@ public class UsaM1Controller {
     @GetMapping("/tree")
     public M1TreeResponse getTree(
             @AuthenticationPrincipal UserAccount currentUser,
-            @PathVariable UUID projectId) {
+            @PathVariable String projectId) {
 
         Project project = verifyUsaProjectAccess(currentUser, projectId);
         List<UsaM1Element> elements = elementRepository.findAllByOrderBySortOrderAsc();
@@ -196,10 +195,9 @@ public class UsaM1Controller {
     }
 
     @PostMapping("/elements/{elementId}/upload")
-    @Transactional
     public List<M1DocumentDto> uploadMultiple(
             @AuthenticationPrincipal UserAccount currentUser,
-            @PathVariable UUID projectId,
+            @PathVariable String projectId,
             @PathVariable String elementId,
             @RequestParam("files") MultipartFile[] files) {
 
@@ -222,7 +220,7 @@ public class UsaM1Controller {
         List<M1DocumentDto> uploaded = new ArrayList<>();
 
         for (MultipartFile file : files) {
-            String ext = validateFile(currentUser, element, file);
+            validateFile(currentUser, element, file);
             String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document";
             String mime = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
             String storedFilename = UUID.randomUUID().toString().substring(0, 8) + "_" + originalName.replaceAll("[^a-zA-Z0-9._-]", "_");
@@ -245,7 +243,8 @@ public class UsaM1Controller {
             doc.setFileSize(file.getSize());
             doc.setGoogleDriveFileId(stored.fileId());
             doc.setGoogleDriveFolderId(stored.folderId());
-            doc.setUploadedBy(currentUser);
+            doc.setUploadedByUserId(currentUser.getId());
+            doc.setUploadedByName(currentUser.getFullName());
             doc.setUploadedAt(Instant.now());
             doc.setDocumentVersion(1);
             doc.setCurrentVersion(true);
@@ -270,11 +269,10 @@ public class UsaM1Controller {
     }
 
     @PostMapping("/documents/{documentId}/replace")
-    @Transactional
     public M1DocumentDto replaceDocument(
             @AuthenticationPrincipal UserAccount currentUser,
-            @PathVariable UUID projectId,
-            @PathVariable UUID documentId,
+            @PathVariable String projectId,
+            @PathVariable String documentId,
             @RequestParam("file") MultipartFile file) {
 
         Project project = verifyUsaProjectAccess(currentUser, projectId);
@@ -287,7 +285,7 @@ public class UsaM1Controller {
         UsaM1Element element = elementRepository.findById(existing.getEctdElementId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "eCTD element not found"));
 
-        String ext = validateFile(currentUser, element, file);
+        validateFile(currentUser, element, file);
         String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document";
         String mime = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
         int nextVersion = existing.getDocumentVersion() + 1;
@@ -315,7 +313,8 @@ public class UsaM1Controller {
         replacement.setFileSize(file.getSize());
         replacement.setGoogleDriveFileId(stored.fileId());
         replacement.setGoogleDriveFolderId(stored.folderId());
-        replacement.setUploadedBy(currentUser);
+        replacement.setUploadedByUserId(currentUser.getId());
+        replacement.setUploadedByName(currentUser.getFullName());
         replacement.setUploadedAt(Instant.now());
         replacement.setDocumentVersion(nextVersion);
         replacement.setCurrentVersion(true);
@@ -338,8 +337,8 @@ public class UsaM1Controller {
     @GetMapping("/documents/{documentId}/download")
     public ResponseEntity<byte[]> downloadDocument(
             @AuthenticationPrincipal UserAccount currentUser,
-            @PathVariable UUID projectId,
-            @PathVariable UUID documentId,
+            @PathVariable String projectId,
+            @PathVariable String documentId,
             @RequestParam(defaultValue = "false") boolean inline) {
 
         verifyUsaProjectAccess(currentUser, projectId);
@@ -368,12 +367,12 @@ public class UsaM1Controller {
     @GetMapping("/documents/{documentId}/versions")
     public List<M1DocumentDto> getDocumentVersions(
             @AuthenticationPrincipal UserAccount currentUser,
-            @PathVariable UUID projectId,
-            @PathVariable UUID documentId) {
+            @PathVariable String projectId,
+            @PathVariable String documentId) {
 
         verifyUsaProjectAccess(currentUser, projectId);
         List<M1DocumentDto> history = new ArrayList<>();
-        UUID cursor = documentId;
+        String cursor = documentId;
         int guard = 0;
         while (cursor != null && guard < 100) {
             M1Document doc = documentRepository.findById(cursor)
@@ -389,11 +388,10 @@ public class UsaM1Controller {
 
     @DeleteMapping("/documents/{documentId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Transactional
     public void deleteDocument(
             @AuthenticationPrincipal UserAccount currentUser,
-            @PathVariable UUID projectId,
-            @PathVariable UUID documentId) {
+            @PathVariable String projectId,
+            @PathVariable String documentId) {
 
         Project project = verifyUsaProjectAccess(currentUser, projectId);
         verifyWritePermission(currentUser, project, false);
@@ -422,10 +420,9 @@ public class UsaM1Controller {
 
     @PostMapping("/forms")
     @ResponseStatus(HttpStatus.CREATED)
-    @Transactional
     public M1FormSubmission submitForm(
             @AuthenticationPrincipal UserAccount currentUser,
-            @PathVariable UUID projectId,
+            @PathVariable String projectId,
             @Valid @RequestBody FormSubmissionRequest req) {
 
         Project project = verifyUsaProjectAccess(currentUser, projectId);
@@ -495,16 +492,16 @@ public class UsaM1Controller {
         versionRepository.save(ver);
     }
 
-    private Project verifyUsaProjectAccess(UserAccount user, UUID projectId) {
+    private Project verifyUsaProjectAccess(UserAccount user, String projectId) {
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
 
-        if (!"US_FDA".equals(project.getRegion().getCode())) {
+        if (!"US_FDA".equals(project.getRegionCode())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This project is not configured for USA (FDA) Module 1");
         }
 
-        boolean hasAccess = project.getCreatedBy().getId().equals(user.getId())
-                || project.getDefaultAdmin().getId().equals(user.getId())
+        boolean hasAccess = project.getCreatedByUserId().equals(user.getId())
+                || project.getDefaultAdminId().equals(user.getId())
                 || projectMemberRepository.existsByProjectIdAndUserId(projectId, user.getId())
                 || projectPermissionRepository.existsByProjectIdAndUserId(projectId, user.getId());
 
@@ -515,8 +512,8 @@ public class UsaM1Controller {
     }
 
     private void verifyWritePermission(UserAccount user, Project project, boolean isUpload) {
-        if (project.getCreatedBy().getId().equals(user.getId())
-                || project.getDefaultAdmin().getId().equals(user.getId())) {
+        if (project.getCreatedByUserId().equals(user.getId())
+                || project.getDefaultAdminId().equals(user.getId())) {
             return;
         }
         ProjectPermission perm = projectPermissionRepository.findByProjectIdAndUserId(project.getId(), user.getId())

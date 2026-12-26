@@ -1,33 +1,28 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.util.UUID;
 
-@Entity
-@Table(name = "regulatory_regions")
+@Document(collection = "regulatory_regions")
 public class RegulatoryRegion {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private String id = UUID.randomUUID().toString();
 
-    @Column(nullable = false, unique = true, length = 30)
-    private String code; // US_FDA, JP_PMDA, EU_EMA
+    @Indexed(unique = true)
+    private String code;
 
-    @Column(nullable = false, unique = true, length = 120)
+    @Indexed(unique = true)
     private String name;
 
-    @Column(nullable = false, length = 150)
     private String authorityName;
-
-    @Column(nullable = false, length = 500)
     private String referenceUrl;
-
-    @Column(nullable = false)
     private boolean active = true;
 
-    public UUID getId() {
+    public String getId() {
         return id;
     }
 

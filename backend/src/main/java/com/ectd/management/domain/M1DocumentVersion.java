@@ -1,75 +1,52 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity
-@Table(name = "m1_document_versions")
-@EntityListeners(AuditingEntityListener.class)
+@Document(collection = "m1_document_versions")
+@CompoundIndex(name = "idx_m1dv_project_element", def = "{'projectId': 1, 'ectdElementId': 1}")
 public class M1DocumentVersion {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private String id = UUID.randomUUID().toString();
 
-    @Column(nullable = false)
-    private UUID documentId;
-
-    @Column(nullable = false)
-    private UUID projectId;
-
-    @Column(nullable = false, length = 180)
+    private String documentId;
+    private String projectId;
     private String ectdElementId;
-
-    @Column(nullable = false)
     private int versionNumber;
-
-    @Column(nullable = false, length = 255)
     private String originalFilename;
-
-    @Column(nullable = false, length = 255)
     private String storedFilename;
-
-    @Column(nullable = false, length = 120)
     private String mimeType;
-
-    @Column(nullable = false)
     private long fileSize;
-
-    @Column(nullable = false, length = 255)
     private String googleDriveFileId;
-
-    @Column(nullable = false, length = 150)
     private String uploadedByEmail;
-
-    @Column(nullable = false, length = 30)
-    private String action; // UPLOADED, REPLACED, REMOVED
+    private String action;
 
     @CreatedDate
-    @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
-    public UUID getId() {
+    public String getId() {
         return id;
     }
 
-    public UUID getDocumentId() {
+    public String getDocumentId() {
         return documentId;
     }
 
-    public void setDocumentId(UUID documentId) {
+    public void setDocumentId(String documentId) {
         this.documentId = documentId;
     }
 
-    public UUID getProjectId() {
+    public String getProjectId() {
         return projectId;
     }
 
-    public void setProjectId(UUID projectId) {
+    public void setProjectId(String projectId) {
         this.projectId = projectId;
     }
 

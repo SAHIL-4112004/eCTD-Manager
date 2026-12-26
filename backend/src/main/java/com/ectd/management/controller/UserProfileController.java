@@ -15,7 +15,6 @@ import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -65,7 +64,6 @@ public class UserProfileController {
     }
 
     @PutMapping("/profile")
-    @Transactional
     public UserDtos.UserResponse updateProfile(
             @AuthenticationPrincipal UserAccount currentUser,
             @Valid @RequestBody UpdateProfileRequest request) {
@@ -98,7 +96,6 @@ public class UserProfileController {
     }
 
     @PostMapping("/change-password")
-    @Transactional
     public Map<String, Object> changePassword(
             @AuthenticationPrincipal UserAccount currentUser,
             @Valid @RequestBody AuthDtos.ChangePasswordRequest request) {

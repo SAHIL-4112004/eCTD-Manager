@@ -1,11 +1,10 @@
 package com.ectd.management.repository;
 
 import com.ectd.management.domain.StatusAuditLog;
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
-import java.util.UUID;
 
-public interface StatusAuditLogRepository extends JpaRepository<StatusAuditLog, UUID> {
+public interface StatusAuditLogRepository extends MongoRepository<StatusAuditLog, String> {
     List<StatusAuditLog> findTop50ByOrderByCreatedAtDesc();
 }

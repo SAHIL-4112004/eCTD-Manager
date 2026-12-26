@@ -12,7 +12,6 @@ import com.ectd.management.repository.UserAccountRepository;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -78,7 +77,6 @@ public class AdminBatchController {
     }
 
     @PostMapping("/{passoutYear}/status")
-    @Transactional
     public BatchDtos.BulkStatusResponse bulkUpdateStatus(
             @PathVariable int passoutYear,
             @AuthenticationPrincipal UserAccount admin,

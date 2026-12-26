@@ -1,52 +1,32 @@
 package com.ectd.management.domain;
 
-import jakarta.persistence.*;
 import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.util.UUID;
 
-@Entity
-@Table(name = "status_audit_logs")
-@EntityListeners(AuditingEntityListener.class)
+@Document(collection = "status_audit_logs")
 public class StatusAuditLog {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
-    private UUID id;
+    private String id = UUID.randomUUID().toString();
 
-    @Column(nullable = false, length = 30)
-    private String actionType; // INDIVIDUAL or BULK
-
-    @Column(nullable = false, length = 150)
+    private String actionType;
     private String performedBy;
-
-    private UUID targetUserId;
-
-    @Column(length = 150)
+    private String targetUserId;
     private String targetUserEmail;
-
     private Integer passoutYear;
-
-    @Enumerated(EnumType.STRING)
-    @Column(length = 20)
     private AccountStatus previousStatus;
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
     private AccountStatus newStatus;
-
-    @Column(length = 500)
     private String reason;
-
     private int affectedCount = 1;
 
     @CreatedDate
-    @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
-    public UUID getId() {
+    public String getId() {
         return id;
     }
 
@@ -66,11 +46,11 @@ public class StatusAuditLog {
         this.performedBy = performedBy;
     }
 
-    public UUID getTargetUserId() {
+    public String getTargetUserId() {
         return targetUserId;
     }
 
-    public void setTargetUserId(UUID targetUserId) {
+    public void setTargetUserId(String targetUserId) {
         this.targetUserId = targetUserId;
     }
 
