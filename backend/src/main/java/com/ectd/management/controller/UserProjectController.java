@@ -24,6 +24,8 @@ public class UserProjectController {
 
     private final RegulatoryRegionRepository regionRepository;
     private final RegionalImplementationPackageRepository packageRepository;
+    private final ProjectTemplateRepository templateRepository;
+    private final FdaMasterOptionRepository fdaOptionRepository;
     private final DepartmentRepository departmentRepository;
     private final ClientRepository clientRepository;
     private final ProjectTypeRepository projectTypeRepository;
@@ -41,6 +43,8 @@ public class UserProjectController {
     public UserProjectController(
             RegulatoryRegionRepository regionRepository,
             RegionalImplementationPackageRepository packageRepository,
+            ProjectTemplateRepository templateRepository,
+            FdaMasterOptionRepository fdaOptionRepository,
             DepartmentRepository departmentRepository,
             ClientRepository clientRepository,
             ProjectTypeRepository projectTypeRepository,
@@ -56,6 +60,8 @@ public class UserProjectController {
             ActivityLogService activityLogService) {
         this.regionRepository = regionRepository;
         this.packageRepository = packageRepository;
+        this.templateRepository = templateRepository;
+        this.fdaOptionRepository = fdaOptionRepository;
         this.departmentRepository = departmentRepository;
         this.clientRepository = clientRepository;
         this.projectTypeRepository = projectTypeRepository;
@@ -104,22 +110,29 @@ public class UserProjectController {
 
     public record ProjectConfigOptionsResponse(
             List<RegulatoryRegion> regions,
+            List<OptionDto> templates,
+            List<OptionDto> publishTypes,
             List<OptionDto> departments,
             List<OptionDto> clients,
-            List<OptionDto> publishTypes,
             List<OptionDto> projectTypes,
+            List<OptionDto> fdaCenters,
+            List<OptionDto> fdaApplications,
+            List<OptionDto> fdaSubmissions,
             List<OptionDto> admins
     ) {
     }
 
     public record CreateProjectRequest(
             @NotBlank(message = "Project Name is required") String projectName,
-            @NotBlank(message = "Region is required") String regionId,
-            @NotBlank(message = "eCTD Implementation Package is required") String regionalPackageId,
+            @NotBlank(message = "Template Name is required") String templateId,
             @NotBlank(message = "Publish Type is required") String publishTypeId,
+            @NotBlank(message = "Region is required") String regionId,
             @NotBlank(message = "Department is required") String departmentId,
             @NotBlank(message = "Client is required") String clientId,
             @NotBlank(message = "Project Type is required") String projectTypeId,
+            String applicationCenter,
+            String applicationType,
+            String submissionType,
             String remarks,
             @NotBlank(message = "Default Admin is required") String defaultAdminId,
             @NotNull(message = "Copy User Rights selection is required") Boolean copyUserRights
@@ -130,6 +143,7 @@ public class UserProjectController {
             String id,
             String projectCode,
             String projectName,
+            String templateName,
             String regionCode,
             String regionName,
             String ectdVersion,
@@ -139,6 +153,9 @@ public class UserProjectController {
             String department,
             String client,
             String projectType,
+            String applicationCenter,
+            String applicationType,
+            String submissionType,
             String createdByName,
             String defaultAdminName,
             String status,
@@ -152,6 +169,7 @@ public class UserProjectController {
                     p.getId(),
                     p.getProjectCode(),
                     p.getProjectName(),
+                    p.getTemplateName(),
                     p.getRegionCode(),
                     p.getRegionName(),
                     p.getEctdVersionSnapshot(),
@@ -161,6 +179,9 @@ public class UserProjectController {
                     p.getDepartmentName(),
                     p.getClientName(),
                     p.getProjectTypeName(),
+                    p.getApplicationCenter(),
+                    p.getApplicationType(),
+                    p.getSubmissionType(),
                     p.getCreatedByName(),
                     p.getDefaultAdminName(),
                     p.getStatus(),
@@ -174,20 +195,40 @@ public class UserProjectController {
 
     @GetMapping("/project-config/options")
     public ProjectConfigOptionsResponse getConfigOptions() {
-        List<RegulatoryRegion> regions = regionRepository.findByActiveTrueOrderByNameAsc();
+        List<String> regionOrder = List.of("US_FDA", "EU_EMA", "JP_PMDA");
+        List<RegulatoryRegion> regions = regionRepository.findByActiveTrueOrderByNameAsc().stream()
+                .sorted(Comparator.comparingInt(r -> {
+                    int idx = regionOrder.indexOf(r.getCode());
+                    return idx >= 0 ? idx : 99;
+                }))
+                .toList();
+
+        List<OptionDto> templates = templateRepository.findByActiveTrueOrderBySortOrderAsc().stream()
+                .map(t -> new OptionDto(t.getId(), t.getName(), t.getEctdVersionNumber())).toList();
+        List<OptionDto> publishTypes = publishTypeRepository.findByActiveTrueOrderByNameAsc().stream()
+                .map(p -> new OptionDto(p.getId(), p.getName(), null)).toList();
         List<OptionDto> departments = departmentRepository.findByActiveTrueOrderByNameAsc().stream()
                 .map(d -> new OptionDto(d.getId(), d.getName(), d.getCode())).toList();
         List<OptionDto> clients = clientRepository.findByActiveTrueOrderByNameAsc().stream()
                 .map(c -> new OptionDto(c.getId(), c.getName(), c.getCode())).toList();
-        List<OptionDto> publishTypes = publishTypeRepository.findByActiveTrueOrderByNameAsc().stream()
-                .map(p -> new OptionDto(p.getId(), p.getName(), null)).toList();
         List<OptionDto> projectTypes = projectTypeRepository.findByActiveTrueOrderByNameAsc().stream()
                 .map(p -> new OptionDto(p.getId(), p.getName(), null)).toList();
+
+        List<OptionDto> fdaCenters = fdaOptionRepository.findByCategoryAndActiveTrueOrderBySortOrderAsc("CENTER").stream()
+                .map(o -> new OptionDto(o.getId(), o.getName(), null)).toList();
+        List<OptionDto> fdaApplications = fdaOptionRepository.findByCategoryAndActiveTrueOrderBySortOrderAsc("APPLICATION").stream()
+                .map(o -> new OptionDto(o.getId(), o.getName(), null)).toList();
+        List<OptionDto> fdaSubmissions = fdaOptionRepository.findByCategoryAndActiveTrueOrderBySortOrderAsc("SUBMISSION").stream()
+                .map(o -> new OptionDto(o.getId(), o.getName(), null)).toList();
+
         List<OptionDto> admins = userRepository.findByRoleNameOrderByFullNameAsc("ADMIN").stream()
                 .filter(a -> a.getStatus() == AccountStatus.ACTIVE)
                 .map(a -> new OptionDto(a.getId(), a.getFullName(), a.getEmail())).toList();
 
-        return new ProjectConfigOptionsResponse(regions, departments, clients, publishTypes, projectTypes, admins);
+        return new ProjectConfigOptionsResponse(
+                regions, templates, publishTypes, departments, clients, projectTypes,
+                fdaCenters, fdaApplications, fdaSubmissions, admins
+        );
     }
 
     @GetMapping("/project-config/regions/{regionId}/packages")
@@ -209,14 +250,37 @@ public class UserProjectController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Project name already exists for this client");
         }
 
+        ProjectTemplate template = templateRepository.findById(req.templateId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid template selected"));
+
         RegulatoryRegion region = regionRepository.findById(req.regionId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid regulatory region"));
 
-        RegionalImplementationPackage pkg = packageRepository.findById(req.regionalPackageId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid regional implementation package"));
+        List<RegionalImplementationPackage> regionPackages = packageRepository
+                .findByRegionIdAndActiveTrueOrderByCreatedAtDesc(region.getId());
+        if (regionPackages.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No implementation package configured for selected region");
+        }
 
-        if (!pkg.getRegionId().equals(region.getId())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selected implementation package does not belong to the chosen region");
+        RegionalImplementationPackage pkg = regionPackages.stream()
+                .filter(p -> p.getEctdVersionNumber().equals(template.getEctdVersionNumber()))
+                .findFirst()
+                .orElse(regionPackages.get(0));
+
+        boolean isUsFda = "US_FDA".equals(region.getCode());
+        String center = req.applicationCenter() != null ? req.applicationCenter().trim() : null;
+        String appType = req.applicationType() != null ? req.applicationType().trim() : null;
+        String subType = req.submissionType() != null ? req.submissionType().trim() : null;
+
+        if (isUsFda) {
+            if (center == null || center.isBlank() || appType == null || appType.isBlank() || subType == null || subType.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Center, Application, and Submission are required for US (FDA) projects");
+            }
+        } else {
+            center = null;
+            appType = null;
+            subType = null;
         }
 
         PublishType publishType = publishTypeRepository.findById(req.publishTypeId())
@@ -237,13 +301,14 @@ public class UserProjectController {
         Project project = new Project();
         project.setProjectCode(generateUniqueProjectCode());
         project.setProjectName(trimmedName);
+        project.setTemplateName(template.getName());
         project.setRegionId(region.getId());
         project.setRegionCode(region.getCode());
         project.setRegionName(region.getName());
         project.setEctdVersionId(pkg.getEctdVersionId());
         project.setRegionalPackageId(pkg.getId());
         project.setRegionalPackageName(pkg.getPackageName());
-        project.setEctdVersionSnapshot(pkg.getEctdVersionNumber());
+        project.setEctdVersionSnapshot(template.getEctdVersionNumber());
         project.setRegionalPackageVersionSnapshot(pkg.getPackageVersion());
         project.setPublishTypeId(publishType.getId());
         project.setPublishTypeName(publishType.getName());
@@ -253,6 +318,9 @@ public class UserProjectController {
         project.setClientName(client.getName());
         project.setProjectTypeId(projectType.getId());
         project.setProjectTypeName(projectType.getName());
+        project.setApplicationCenter(center);
+        project.setApplicationType(appType);
+        project.setSubmissionType(subType);
         project.setRemarks(req.remarks() != null ? req.remarks().trim() : null);
         project.setDefaultAdminId(defaultAdmin.getId());
         project.setDefaultAdminName(defaultAdmin.getFullName());

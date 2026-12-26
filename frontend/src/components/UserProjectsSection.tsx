@@ -62,12 +62,12 @@ export function UserProjectsSection() {
     }
   }, [subTab]);
 
-  const selectedRegionObj = options?.regions.find((r) => r.id === regionId) || null;
+  const selectedRegionObj = options?.regions?.find((r) => r.id === regionId) || null;
   const isUsFda = selectedRegionObj?.code === 'US_FDA';
 
   const handleRegionChange = (newRegionId: string) => {
     setRegionId(newRegionId);
-    const nextRegion = options?.regions.find((r) => r.id === newRegionId);
+    const nextRegion = options?.regions?.find((r) => r.id === newRegionId);
     if (nextRegion?.code !== 'US_FDA') {
       setApplicationCenter('');
       setApplicationType('');
@@ -328,7 +328,7 @@ export function UserProjectsSection() {
                   style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px' }}
                 >
                   <option value="">Select an option</option>
-                  {options?.templates.map((t) => (
+                  {options?.templates?.map((t) => (
                     <option key={t.id} value={t.id}>{t.name}</option>
                   ))}
                 </select>
@@ -345,7 +345,7 @@ export function UserProjectsSection() {
                   style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px' }}
                 >
                   <option value="">Select an option</option>
-                  {options?.publishTypes.map((pt) => (
+                  {options?.publishTypes?.map((pt) => (
                     <option key={pt.id} value={pt.id}>{pt.name}</option>
                   ))}
                 </select>
@@ -368,7 +368,7 @@ export function UserProjectsSection() {
                   style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px' }}
                 >
                   <option value="">Select an option</option>
-                  {options?.regions.map((r) => (
+                  {options?.regions?.map((r) => (
                     <option key={r.id} value={r.id}>{r.name}</option>
                   ))}
                 </select>
@@ -385,7 +385,7 @@ export function UserProjectsSection() {
                   style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px' }}
                 >
                   <option value="">Select an option</option>
-                  {options?.departments.map((d) => (
+                  {options?.departments?.map((d) => (
                     <option key={d.id} value={d.id}>{d.name}</option>
                   ))}
                 </select>
@@ -402,7 +402,7 @@ export function UserProjectsSection() {
                   style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px' }}
                 >
                   <option value="">Select an option</option>
-                  {options?.clients.map((c) => (
+                  {options?.clients?.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </select>
@@ -419,7 +419,7 @@ export function UserProjectsSection() {
                   style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px' }}
                 >
                   <option value="">Select an option</option>
-                  {options?.projectTypes.map((pt) => (
+                  {options?.projectTypes?.map((pt) => (
                     <option key={pt.id} value={pt.id}>{pt.name}</option>
                   ))}
                 </select>
@@ -460,7 +460,7 @@ export function UserProjectsSection() {
                     style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
                   >
                     <option value="">Select an option</option>
-                    {options?.fdaCenters.map((c) => (
+                    {options?.fdaCenters?.map((c) => (
                       <option key={c.id} value={c.name}>{c.name}</option>
                     ))}
                   </select>
@@ -477,7 +477,7 @@ export function UserProjectsSection() {
                     style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
                   >
                     <option value="">Select an option</option>
-                    {options?.fdaApplications.map((a) => (
+                    {options?.fdaApplications?.map((a) => (
                       <option key={a.id} value={a.name}>{a.name}</option>
                     ))}
                   </select>
@@ -494,7 +494,7 @@ export function UserProjectsSection() {
                     style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
                   >
                     <option value="">Select an option</option>
-                    {options?.fdaSubmissions.map((s) => (
+                    {options?.fdaSubmissions?.map((s) => (
                       <option key={s.id} value={s.name}>{s.name}</option>
                     ))}
                   </select>
@@ -609,7 +609,7 @@ export function UserProjectsSection() {
               style={{ padding: '8px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px' }}
             >
               <option value="">All Regions</option>
-              {options?.regions.map((r) => (
+              {options?.regions?.map((r) => (
                 <option key={r.id} value={r.code}>{r.name}</option>
               ))}
             </select>

@@ -44,6 +44,11 @@ public class Project {
     private String projectTypeId;
     private String projectTypeName;
 
+    private String templateName = "US-v4.0";
+    private String applicationCenter;
+    private String applicationType;
+    private String submissionType;
+
     private String remarks;
 
     private String defaultAdminId;
@@ -281,5 +286,37 @@ public class Project {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public String getTemplateName() {
+        return templateName;
+    }
+
+    public void setTemplateName(String templateName) {
+        this.templateName = templateName;
+    }
+
+    public String getApplicationCenter() {
+        return applicationCenter;
+    }
+
+    public void setApplicationCenter(String applicationCenter) {
+        this.applicationCenter = applicationCenter;
+    }
+
+    public String getApplicationType() {
+        return applicationType;
+    }
+
+    public void setApplicationType(String applicationType) {
+        this.applicationType = applicationType;
+    }
+
+    public String getSubmissionType() {
+        return submissionType;
+    }
+
+    public void setSubmissionType(String submissionType) {
+        this.submissionType = submissionType;
     }
 }
