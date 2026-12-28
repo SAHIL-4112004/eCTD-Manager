@@ -272,6 +272,19 @@ export function AdminUsersPage() {
             >
               Groups
             </Link>
+            <Link
+              to="/admin/project-deletions"
+              style={{
+                padding: '6px 12px',
+                borderRadius: '6px',
+                textDecoration: 'none',
+                color: 'var(--text-muted)',
+                fontSize: '13px',
+                fontWeight: 600,
+              }}
+            >
+              Deletion Requests
+            </Link>
           </nav>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>

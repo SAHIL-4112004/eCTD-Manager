@@ -94,6 +94,26 @@ public class GoogleDriveStorageService implements DocumentStorageService {
         deleteFromLocalFallback(fileId, folderId);
     }
 
+    @Override
+    public void deleteProjectFolder(String projectCode) throws IOException {
+        if (projectCode == null || projectCode.isBlank()) {
+            return;
+        }
+        if (googleDriveConfigured) {
+            String accessToken = getAccessToken();
+            String baseParent = !rootFolderId.isEmpty() ? rootFolderId : "root";
+            String projectsFolderId = findFolderId("Projects", baseParent, accessToken);
+            if (projectsFolderId != null) {
+                String projectFolderId = findFolderId(projectCode.trim(), projectsFolderId, accessToken);
+                if (projectFolderId != null) {
+                    deleteFromGoogleDrive(projectFolderId);
+                }
+            }
+            return;
+        }
+        deleteProjectFolderLocalFallback(projectCode.trim());
+    }
+
     // -------------------------------------------------------------------------
     // Google Drive REST API v3 (OAuth2 Refresh Token)
     // -------------------------------------------------------------------------
@@ -186,7 +206,7 @@ public class GoogleDriveStorageService implements DocumentStorageService {
         return currentParent;
     }
 
-    private String findOrCreateFolder(String folderName, String parentId, String accessToken) throws IOException {
+    private String findFolderId(String folderName, String parentId, String accessToken) throws IOException {
         String escapedName = folderName.replace("\\", "\\\\").replace("'", "\\'");
         String query = "mimeType='application/vnd.google-apps.folder' and trashed=false and name='"
                 + escapedName + "' and '" + parentId + "' in parents";
@@ -208,8 +228,15 @@ public class GoogleDriveStorageService implements DocumentStorageService {
             if (files.isArray() && !files.isEmpty()) {
                 return files.get(0).path("id").asText();
             }
-        } else {
-            throw new IOException("Google Drive folder search failed (" + searchResp.statusCode() + "): " + searchResp.body());
+            return null;
+        }
+        throw new IOException("Google Drive folder search failed (" + searchResp.statusCode() + "): " + searchResp.body());
+    }
+
+    private String findOrCreateFolder(String folderName, String parentId, String accessToken) throws IOException {
+        String existingId = findFolderId(folderName, parentId, accessToken);
+        if (existingId != null) {
+            return existingId;
         }
 
         Map<String, Object> body = new LinkedHashMap<>();
@@ -323,6 +350,23 @@ public class GoogleDriveStorageService implements DocumentStorageService {
         }
         try (var stream = Files.list(folder)) {
             stream.filter(p -> p.getFileName().toString().startsWith(fileId + "__"))
+                    .forEach(p -> {
+                        try {
+                            Files.deleteIfExists(p);
+                        } catch (IOException ignored) {
+                        }
+                    });
+        }
+    }
+
+    private void deleteProjectFolderLocalFallback(String projectCode) throws IOException {
+        String safeCode = projectCode.replaceAll("[^a-zA-Z0-9._-]", "_");
+        Path projectFolder = storageRoot.resolve("Projects").resolve(safeCode).normalize();
+        if (!projectFolder.startsWith(storageRoot) || !Files.exists(projectFolder)) {
+            return;
+        }
+        try (var walk = Files.walk(projectFolder)) {
+            walk.sorted(java.util.Comparator.reverseOrder())
                     .forEach(p -> {
                         try {
                             Files.deleteIfExists(p);

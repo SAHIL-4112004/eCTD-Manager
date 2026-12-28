@@ -8,4 +8,5 @@ import java.util.List;
 public interface ProjectMemberRepository extends MongoRepository<ProjectMember, String> {
     List<ProjectMember> findByUserId(String userId);
     boolean existsByProjectIdAndUserId(String projectId, String userId);
+    void deleteByProjectId(String projectId);
 }

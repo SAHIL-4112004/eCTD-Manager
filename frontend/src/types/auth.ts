@@ -316,3 +316,23 @@ export interface M1DocumentVersionDto {
   action: string;
   createdAt: string;
 }
+
+export interface ProjectDeletionRequest {
+  id: string;
+  projectId: string;
+  projectCode: string;
+  projectName: string;
+  regionName: string;
+  departmentName: string;
+  clientName: string;
+  requestedByUserId: string;
+  requestedByName: string;
+  requestedByEmail: string;
+  reason: string | null;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  reviewedByAdminId: string | null;
+  reviewedByAdminName: string | null;
+  reviewNote: string | null;
+  requestedAt: string;
+  reviewedAt: string | null;
+}

@@ -10,4 +10,5 @@ public interface ProjectPermissionRepository extends MongoRepository<ProjectPerm
     List<ProjectPermission> findByUserId(String userId);
     Optional<ProjectPermission> findByProjectIdAndUserId(String projectId, String userId);
     boolean existsByProjectIdAndUserId(String projectId, String userId);
+    void deleteByProjectId(String projectId);
 }

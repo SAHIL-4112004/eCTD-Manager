@@ -13,4 +13,6 @@ public interface DocumentStorageService {
     byte[] download(String fileId, String folderId) throws IOException;
 
     void delete(String fileId, String folderId) throws IOException;
+
+    void deleteProjectFolder(String projectCode) throws IOException;
 }

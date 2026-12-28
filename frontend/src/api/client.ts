@@ -13,6 +13,7 @@ import {
   MyGroupSummary,
   PagedLogsResponse,
   ProjectConfigOptions,
+  ProjectDeletionRequest,
   ProjectSummaryDto,
   RegionalPackageDto,
   StudentBatchSummary,
@@ -156,6 +157,15 @@ export const api = {
       method: 'POST',
     }),
 
+  requestProjectDeletion: (projectId: string, reason?: string) =>
+    request<ProjectDeletionRequest>(`/api/user/projects/${projectId}/delete-request`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+
+  getMyProjectDeletionRequests: () =>
+    request<ProjectDeletionRequest[]>('/api/user/projects/delete-requests/my'),
+
   getUsaM1Tree: (projectId: string) =>
     request<M1TreeResponse>(`/api/user/projects/${projectId}/m1-usa/tree`),
 
@@ -297,5 +307,24 @@ export const api = {
   deleteGroup: (id: string) =>
     request<void>(`/api/admin/groups/${id}`, {
       method: 'DELETE',
+    }),
+
+  listProjectDeletionRequests: (status?: string) =>
+    request<ProjectDeletionRequest[]>(
+      status && status !== 'ALL'
+        ? `/api/admin/project-deletions?status=${encodeURIComponent(status)}`
+        : '/api/admin/project-deletions'
+    ),
+
+  approveProjectDeletion: (requestId: string, reviewNote?: string) =>
+    request<ProjectDeletionRequest>(`/api/admin/project-deletions/${requestId}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewNote }),
+    }),
+
+  rejectProjectDeletion: (requestId: string, reviewNote?: string) =>
+    request<ProjectDeletionRequest>(`/api/admin/project-deletions/${requestId}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reviewNote }),
     }),
 };

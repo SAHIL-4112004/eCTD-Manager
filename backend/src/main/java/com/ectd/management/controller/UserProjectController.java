@@ -38,6 +38,7 @@ public class UserProjectController {
     private final ProjectAuditLogRepository projectAuditLogRepository;
     private final M1DocumentRepository m1DocumentRepository;
     private final M1FormSubmissionRepository m1FormSubmissionRepository;
+    private final ProjectDeletionRequestRepository deletionRequestRepository;
     private final ActivityLogService activityLogService;
 
     public UserProjectController(
@@ -57,6 +58,7 @@ public class UserProjectController {
             ProjectAuditLogRepository projectAuditLogRepository,
             M1DocumentRepository m1DocumentRepository,
             M1FormSubmissionRepository m1FormSubmissionRepository,
+            ProjectDeletionRequestRepository deletionRequestRepository,
             ActivityLogService activityLogService) {
         this.regionRepository = regionRepository;
         this.packageRepository = packageRepository;
@@ -74,6 +76,7 @@ public class UserProjectController {
         this.projectAuditLogRepository = projectAuditLogRepository;
         this.m1DocumentRepository = m1DocumentRepository;
         this.m1FormSubmissionRepository = m1FormSubmissionRepository;
+        this.deletionRequestRepository = deletionRequestRepository;
         this.activityLogService = activityLogService;
     }
 
@@ -558,6 +561,62 @@ public class UserProjectController {
                 ActivityResult.SUCCESS);
 
         return Map.of("message", "Demo project reset successfully. All Module 1 slots are now empty.");
+    }
+
+    public record DeleteProjectRequestInput(String reason) {
+    }
+
+    @PostMapping("/projects/{id}/delete-request")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ProjectDeletionRequest requestProjectDeletion(
+            @AuthenticationPrincipal UserAccount currentUser,
+            @PathVariable String id,
+            @RequestBody(required = false) DeleteProjectRequestInput body) {
+
+        Project project = projectRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
+
+        if (!project.getCreatedByUserId().equals(currentUser.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the project creator can request deletion");
+        }
+
+        if (deletionRequestRepository.existsByProjectIdAndStatus(id, "PENDING")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A deletion request for this project is already pending admin approval");
+        }
+
+        ProjectDeletionRequest req = new ProjectDeletionRequest();
+        req.setProjectId(project.getId());
+        req.setProjectCode(project.getProjectCode());
+        req.setProjectName(project.getProjectName());
+        req.setRegionName(project.getRegionName());
+        req.setDepartmentName(project.getDepartmentName());
+        req.setClientName(project.getClientName());
+        req.setRequestedByUserId(currentUser.getId());
+        req.setRequestedByName(currentUser.getFullName());
+        req.setRequestedByEmail(currentUser.getEmail());
+        req.setReason(body != null && body.reason() != null && !body.reason().isBlank() ? body.reason().trim() : null);
+        req.setStatus("PENDING");
+        req.setRequestedAt(Instant.now());
+
+        ProjectDeletionRequest saved = deletionRequestRepository.save(req);
+
+        ProjectAuditLog audit = new ProjectAuditLog();
+        audit.setProjectId(project.getId());
+        audit.setActionType("PROJECT_DELETE_REQUESTED");
+        audit.setDescription("User requested project deletion (pending admin approval)");
+        audit.setPerformedBy(currentUser.getEmail());
+        projectAuditLogRepository.save(audit);
+
+        activityLogService.recordUserAction(currentUser, "PROJECT_DELETE_REQUESTED", "ECTD",
+                "Requested deletion of project " + project.getProjectName() + " (" + project.getProjectCode() + ")",
+                ActivityResult.SUCCESS);
+
+        return saved;
+    }
+
+    @GetMapping("/projects/delete-requests/my")
+    public List<ProjectDeletionRequest> listMyDeletionRequests(@AuthenticationPrincipal UserAccount currentUser) {
+        return deletionRequestRepository.findByRequestedByUserIdOrderByRequestedAtDesc(currentUser.getId());
     }
 
     private String generateUniqueProjectCode() {

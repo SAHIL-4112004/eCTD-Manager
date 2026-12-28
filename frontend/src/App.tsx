@@ -5,6 +5,7 @@ import { LoginPage } from './pages/LoginPage';
 import { ChangePasswordPage } from './pages/ChangePasswordPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { AdminGroupsPage } from './pages/AdminGroupsPage';
+import { AdminProjectDeletionsPage } from './pages/AdminProjectDeletionsPage';
 import { UserDashboard } from './pages/UserDashboard';
 
 export function App() {
@@ -34,6 +35,14 @@ export function App() {
             element={
               <ProtectedRoute allowedRoles={['ADMIN']}>
                 <AdminGroupsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/project-deletions"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminProjectDeletionsPage />
               </ProtectedRoute>
             }
           />

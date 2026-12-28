@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Eye, FlaskConical, FolderKanban, FolderOpen, Plus, RotateCcw, Search, X } from 'lucide-react';
+import { Clock, ExternalLink, Eye, FlaskConical, FolderKanban, FolderOpen, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
 import { api } from '../api/client';
-import { ProjectConfigOptions, ProjectSummaryDto } from '../types/auth';
+import { ProjectConfigOptions, ProjectDeletionRequest, ProjectSummaryDto } from '../types/auth';
 import { UsaModule1View } from './UsaModule1View';
 
 export function UserProjectsSection() {
@@ -16,6 +16,10 @@ export function UserProjectsSection() {
   const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'name'>('newest');
   const [viewingProject, setViewingProject] = useState<ProjectSummaryDto | null>(null);
   const [activeM1Project, setActiveM1Project] = useState<ProjectSummaryDto | null>(null);
+  const [deletionRequests, setDeletionRequests] = useState<ProjectDeletionRequest[]>([]);
+  const [deletingProject, setDeletingProject] = useState<ProjectSummaryDto | null>(null);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
 
   const [options, setOptions] = useState<ProjectConfigOptions | null>(null);
 
@@ -41,12 +45,42 @@ export function UserProjectsSection() {
     try {
       setLoading(true);
       setError('');
-      const data = tab === 'my' ? await api.getMyProjects() : await api.getSharedProjects();
+      const [data, reqs] = await Promise.all([
+        tab === 'my' ? api.getMyProjects() : api.getSharedProjects(),
+        tab === 'my' ? api.getMyProjectDeletionRequests().catch(() => []) : Promise.resolve([]),
+      ]);
       setProjects(data);
+      if (tab === 'my') {
+        setDeletionRequests(reqs);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load projects');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const pendingDeletionProjectIds = useMemo(
+    () => new Set(deletionRequests.filter((r) => r.status === 'PENDING').map((r) => r.projectId)),
+    [deletionRequests]
+  );
+
+  const handleRequestDeletion = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!deletingProject) return;
+    try {
+      setDeleteSubmitting(true);
+      setError('');
+      setSuccessMsg('');
+      await api.requestProjectDeletion(deletingProject.id, deleteReason);
+      setSuccessMsg(`Deletion request for "${deletingProject.projectName}" sent to Admin for approval.`);
+      setDeletingProject(null);
+      setDeleteReason('');
+      await loadProjects('my');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to send deletion request');
+    } finally {
+      setDeleteSubmitting(false);
     }
   };
 
@@ -749,6 +783,48 @@ export function UserProjectsSection() {
                           >
                             <Eye size={13} /> View
                           </button>
+                          {subTab === 'my' && (
+                            pendingDeletionProjectIds.has(p.id) ? (
+                              <span
+                                title="Deletion request is pending admin approval"
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '4px',
+                                  padding: '5px 9px',
+                                  borderRadius: '6px',
+                                  background: '#fef3c7',
+                                  color: '#92400e',
+                                  fontSize: '11px',
+                                  fontWeight: 600,
+                                }}
+                              >
+                                <Clock size={12} /> Pending Delete
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDeletingProject(p);
+                                  setDeleteReason('');
+                                }}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                  padding: '5px 10px',
+                                  borderRadius: '6px',
+                                  border: '1px solid #fecaca',
+                                  background: '#fef2f2',
+                                  color: '#b91c1c',
+                                  fontSize: '12px',
+                                  fontWeight: 600,
+                                }}
+                              >
+                                <Trash2 size={13} /> Delete
+                              </button>
+                            )
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -802,6 +878,63 @@ export function UserProjectsSection() {
               <div style={{ gridColumn: '1 / -1' }}><strong>Remarks:</strong><div>{viewingProject.remarks || '-'}</div></div>
             </div>
           </div>
+        </div>
+      )}
+
+      {deletingProject && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(15, 23, 42, 0.5)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '20px',
+          zIndex: 60,
+        }}>
+          <form
+            onSubmit={handleRequestDeletion}
+            style={{ width: '100%', maxWidth: '480px', background: '#fff', borderRadius: '12px', padding: '24px' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <h2 style={{ fontSize: '18px', fontWeight: 700, color: '#b91c1c' }}>Request Project Deletion</h2>
+              <button type="button" onClick={() => setDeletingProject(null)} style={{ border: 'none', background: 'none' }}>
+                <X size={20} />
+              </button>
+            </div>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '14px', lineHeight: 1.5 }}>
+              Deleting <strong>{deletingProject.projectName}</strong> ({deletingProject.projectCode}) requires{' '}
+              <strong>Admin approval</strong>. Once approved, the project and all its files in Google Drive will be permanently deleted.
+            </p>
+            <div style={{ marginBottom: '16px' }}>
+              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
+                Reason for deletion (optional)
+              </label>
+              <textarea
+                rows={3}
+                value={deleteReason}
+                onChange={(e) => setDeleteReason(e.target.value)}
+                placeholder="Explain why this project should be deleted..."
+                style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px' }}
+              />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <button
+                type="button"
+                onClick={() => setDeletingProject(null)}
+                style={{ padding: '8px 14px', borderRadius: '8px', border: '1px solid var(--border)', background: '#fff', fontSize: '13px', fontWeight: 600 }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={deleteSubmitting}
+                style={{ padding: '8px 14px', borderRadius: '8px', border: 'none', background: '#dc2626', color: '#fff', fontSize: '13px', fontWeight: 600 }}
+              >
+                {deleteSubmitting ? 'Sending Request...' : 'Send Delete Request'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </section>

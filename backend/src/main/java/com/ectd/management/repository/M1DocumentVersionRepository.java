@@ -7,4 +7,5 @@ import java.util.List;
 
 public interface M1DocumentVersionRepository extends MongoRepository<M1DocumentVersion, String> {
     List<M1DocumentVersion> findByProjectIdAndEctdElementIdOrderByVersionNumberDesc(String projectId, String ectdElementId);
+    void deleteByProjectId(String projectId);
 }
