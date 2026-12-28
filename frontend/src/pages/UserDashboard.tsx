@@ -183,7 +183,7 @@ export function UserDashboard() {
     ['Department', profile.department],
     ['Pass-out Year', profile.passoutYear ? String(profile.passoutYear) : '-'],
     ['Account Status', profile.status],
-    ['Account Creation Date', new Date(profile.createdAt).toLocaleDateString()],
+    ['Account Creation Date', profile.createdAt ? new Date(profile.createdAt).toLocaleDateString() : '—'],
   ];
 
   return (

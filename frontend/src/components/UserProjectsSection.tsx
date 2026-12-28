@@ -872,7 +872,7 @@ export function UserProjectsSection() {
               )}
               <div><strong>Default Admin:</strong><div>{viewingProject.defaultAdminName}</div></div>
               <div><strong>Created By:</strong><div>{viewingProject.createdByName}</div></div>
-              <div><strong>Creation Date:</strong><div>{new Date(viewingProject.createdAt).toLocaleString()}</div></div>
+              <div><strong>Creation Date:</strong><div>{viewingProject.createdAt ? new Date(viewingProject.createdAt).toLocaleString() : '—'}</div></div>
               <div><strong>Copy User Rights:</strong><div>{viewingProject.copyUserRights ? 'Yes' : 'No'}</div></div>
               <div><strong>Status:</strong><div>{viewingProject.status}</div></div>
               <div style={{ gridColumn: '1 / -1' }}><strong>Remarks:</strong><div>{viewingProject.remarks || '-'}</div></div>

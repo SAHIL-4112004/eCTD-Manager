@@ -29,7 +29,7 @@ public class RegionalImplementationPackage {
     private boolean active = true;
 
     @CreatedDate
-    private Instant createdAt;
+    private Instant createdAt = Instant.now();
 
     public String getId() {
         return id;

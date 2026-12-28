@@ -213,7 +213,7 @@ export function UserLogsSection({ myGroups }: UserLogsSectionProps) {
               logs.map((log) => (
                 <tr key={log.id} style={{ borderBottom: '1px solid var(--border)' }}>
                   <td style={{ padding: '11px 12px', whiteSpace: 'nowrap' }}>
-                    {new Date(log.createdAt).toLocaleString()}
+                    {log.createdAt ? new Date(log.createdAt).toLocaleString() : '—'}
                   </td>
                   <td style={{ padding: '11px 12px', fontWeight: 600 }}>{log.userName}</td>
                   <td style={{ padding: '11px 12px' }}>

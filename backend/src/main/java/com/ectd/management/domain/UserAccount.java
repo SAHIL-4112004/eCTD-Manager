@@ -54,10 +54,10 @@ public class UserAccount {
     private String updatedBy;
 
     @CreatedDate
-    private Instant createdAt;
+    private Instant createdAt = Instant.now();
 
     @LastModifiedDate
-    private Instant updatedAt;
+    private Instant updatedAt = Instant.now();
 
     private Instant lastLogin;
 

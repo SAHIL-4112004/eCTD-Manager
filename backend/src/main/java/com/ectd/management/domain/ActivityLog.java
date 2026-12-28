@@ -31,7 +31,7 @@ public class ActivityLog {
     private ActivityResult result = ActivityResult.SUCCESS;
 
     @CreatedDate
-    private Instant createdAt;
+    private Instant createdAt = Instant.now();
 
     public String getId() {
         return id;

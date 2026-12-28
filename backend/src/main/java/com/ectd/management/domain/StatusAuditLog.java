@@ -24,7 +24,7 @@ public class StatusAuditLog {
     private int affectedCount = 1;
 
     @CreatedDate
-    private Instant createdAt;
+    private Instant createdAt = Instant.now();
 
     public String getId() {
         return id;

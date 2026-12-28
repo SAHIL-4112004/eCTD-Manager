@@ -28,7 +28,7 @@ public class M1DocumentVersion {
     private String action;
 
     @CreatedDate
-    private Instant createdAt;
+    private Instant createdAt = Instant.now();
 
     public String getId() {
         return id;

@@ -25,10 +25,10 @@ public class M1FormSubmission {
     private String submittedByEmail;
 
     @CreatedDate
-    private Instant createdAt;
+    private Instant createdAt = Instant.now();
 
     @LastModifiedDate
-    private Instant updatedAt;
+    private Instant updatedAt = Instant.now();
 
     public String getId() {
         return id;

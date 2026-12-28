@@ -23,7 +23,7 @@ public class ProfileAuditLog {
     private String changedBy;
 
     @CreatedDate
-    private Instant createdAt;
+    private Instant createdAt = Instant.now();
 
     public String getId() {
         return id;

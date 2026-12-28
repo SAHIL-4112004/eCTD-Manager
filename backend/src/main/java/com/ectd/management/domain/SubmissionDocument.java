@@ -25,7 +25,7 @@ public class SubmissionDocument {
     private String uploadedByUserId;
 
     @CreatedDate
-    private Instant createdAt;
+    private Instant createdAt = Instant.now();
 
     public String getId() {
         return id;

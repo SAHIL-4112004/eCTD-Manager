@@ -18,7 +18,7 @@ public class StudentBatch {
     private int passoutYear;
 
     @CreatedDate
-    private Instant createdAt;
+    private Instant createdAt = Instant.now();
 
     public String getId() {
         return id;
