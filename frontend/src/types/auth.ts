@@ -336,3 +336,106 @@ export interface ProjectDeletionRequest {
   requestedAt: string;
   reviewedAt: string | null;
 }
+
+export interface EuM1DocumentDto {
+  documentId: string;
+  ectdElementId: string;
+  originalFilename: string;
+  storedFilename: string;
+  mimeType: string;
+  fileSize: number;
+  googleDriveFileId: string;
+  googleDriveFolderId: string;
+  uploadedByName: string;
+  uploadedAt: string;
+  documentVersion: number;
+  isCurrentVersion: boolean;
+  previousVersionId: string | null;
+  documentStatus: M1DocumentStatus;
+  countryCode: string | null;
+  languageCode: string | null;
+  pidocType: string | null;
+  checksum: string | null;
+  checksumType: string | null;
+  sequenceNumber: string | null;
+  leafOperation: string | null;
+  leafTitle: string | null;
+}
+
+export interface EuM1ElementNodeDto {
+  elementKey: string;
+  sectionNumber: string;
+  displayLabel: string;
+  xmlElementName: string;
+  parentKey: string | null;
+  folderPath: string;
+  filePattern: string;
+  leavesType: M1LeavesType;
+  mandatory: boolean;
+  countryRequired: boolean;
+  languageRequired: boolean;
+  pidocRequired: boolean;
+  notes: string;
+  sortOrder: number;
+  allowedFormats: string;
+  status: M1DocumentStatus;
+  documentCount: number;
+  documents: EuM1DocumentDto[];
+}
+
+export interface EuEnvelope {
+  id: string;
+  projectId: string;
+  envelopeIdentifier: string;
+  country: string;
+  agencyCode: string;
+  procedureType: string;
+  submissionType: string;
+  submissionMode: string | null;
+  submissionNumber: string | null;
+  procedureTrackingNumber: string;
+  submissionUnitType: string;
+  applicant: string;
+  inventedName: string;
+  inn: string | null;
+  sequence: string;
+  relatedSequence: string;
+  submissionDescription: string | null;
+  updatedByEmail: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EuM1TreeResponse {
+  projectId: string;
+  projectCode: string;
+  projectName: string;
+  googleDriveConfigured: boolean;
+  specVersion: string;
+  ectdVersion: string;
+  dtdVersion: string;
+  defaultSequence: string;
+  totalLeaves: number;
+  completedLeaves: number;
+  outstandingLeaves: number;
+  coverLetterMissing: boolean;
+  elements: EuM1ElementNodeDto[];
+  envelopes: EuEnvelope[];
+}
+
+export interface EuEnvelopePayload {
+  country: string;
+  agencyCode: string;
+  procedureType: string;
+  submissionType: string;
+  submissionMode?: string;
+  submissionNumber?: string;
+  procedureTrackingNumber: string;
+  submissionUnitType: string;
+  applicant: string;
+  inventedName: string;
+  inn?: string;
+  sequence: string;
+  relatedSequence: string;
+  submissionDescription?: string;
+}

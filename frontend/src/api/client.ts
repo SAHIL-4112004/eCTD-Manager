@@ -4,6 +4,10 @@ import {
   CreatedUserResult,
   CreateProjectPayload,
   CreateUserPayload,
+  EuEnvelope,
+  EuEnvelopePayload,
+  EuM1DocumentDto,
+  EuM1TreeResponse,
   GroupMemberProfile,
   GroupPayload,
   M1DocumentDto,
@@ -235,6 +239,104 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ formType, formDataJson }),
     }),
+
+  getEuM1Tree: (projectId: string) =>
+    request<EuM1TreeResponse>(`/api/user/projects/${projectId}/m1-eu/tree`),
+
+  saveEuEnvelope: (projectId: string, payload: EuEnvelopePayload) =>
+    request<EuEnvelope>(`/api/user/projects/${projectId}/m1-eu/envelopes`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteEuEnvelope: (projectId: string, envelopeId: string) =>
+    request<void>(`/api/user/projects/${projectId}/m1-eu/envelopes/${envelopeId}`, {
+      method: 'DELETE',
+    }),
+
+  uploadEuM1Files: async (
+    projectId: string,
+    elementKey: string,
+    files: File[],
+    meta: { countryCode?: string; languageCode?: string; pidocType?: string; leafTitle?: string; sequenceNumber?: string }
+  ): Promise<EuM1DocumentDto[]> => {
+    const token = getStoredToken();
+    const formData = new FormData();
+    files.forEach((f) => formData.append('files', f));
+    if (meta.countryCode) formData.append('countryCode', meta.countryCode);
+    if (meta.languageCode) formData.append('languageCode', meta.languageCode);
+    if (meta.pidocType) formData.append('pidocType', meta.pidocType);
+    if (meta.leafTitle) formData.append('leafTitle', meta.leafTitle);
+    if (meta.sequenceNumber) formData.append('sequenceNumber', meta.sequenceNumber);
+    const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-eu/elements/${encodeURIComponent(elementKey)}/upload`), {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: formData,
+    });
+    if (!res.ok) {
+      let msg = `Upload failed (${res.status})`;
+      try {
+        const body = (await res.json()) as { message?: string };
+        if (body.message) msg = body.message;
+      } catch {
+        // ignore
+      }
+      throw new Error(msg);
+    }
+    return (await res.json()) as EuM1DocumentDto[];
+  },
+
+  replaceEuM1Document: async (projectId: string, documentId: string, file: File): Promise<EuM1DocumentDto> => {
+    const token = getStoredToken();
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-eu/documents/${documentId}/replace`), {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: formData,
+    });
+    if (!res.ok) {
+      let msg = `Replace failed (${res.status})`;
+      try {
+        const body = (await res.json()) as { message?: string };
+        if (body.message) msg = body.message;
+      } catch {
+        // ignore
+      }
+      throw new Error(msg);
+    }
+    return (await res.json()) as EuM1DocumentDto;
+  },
+
+  downloadEuM1DocumentBlob: async (projectId: string, documentId: string, inline: boolean): Promise<Blob> => {
+    const token = getStoredToken();
+    const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-eu/documents/${documentId}/download?inline=${inline}`), {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to fetch document (${res.status})`);
+    }
+    return res.blob();
+  },
+
+  getEuM1DocumentVersions: (projectId: string, documentId: string) =>
+    request<EuM1DocumentDto[]>(`/api/user/projects/${projectId}/m1-eu/documents/${documentId}/versions`),
+
+  deleteEuM1Document: (projectId: string, documentId: string) =>
+    request<void>(`/api/user/projects/${projectId}/m1-eu/documents/${documentId}`, {
+      method: 'DELETE',
+    }),
+
+  downloadEuBackboneXml: async (projectId: string): Promise<Blob> => {
+    const token = getStoredToken();
+    const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-eu/backbone-xml`), {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to generate eu-regional.xml (${res.status})`);
+    }
+    return res.blob();
+  },
 
   listUsers: () => request<UserAccount[]>('/api/admin/users'),
 

@@ -84,6 +84,7 @@ public class RegulatoryConfigSeeder implements CommandLineRunner {
 
         upsertTemplate("US-v2.3 (eCTD v3.2.2)", "3.2.2", 1);
         upsertTemplate("US-v4.0", "4.0", 2);
+        upsertTemplate("EU-v3.1.1 (eCTD v3.2.2)", "3.2.2", 3);
 
         syncPublishTypes(List.of("eCTD", "NeeS"));
         syncDepartments(List.of(

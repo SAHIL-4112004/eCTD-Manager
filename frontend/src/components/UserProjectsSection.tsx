@@ -3,6 +3,7 @@ import { Clock, ExternalLink, Eye, FlaskConical, FolderKanban, FolderOpen, Plus,
 import { api } from '../api/client';
 import { ProjectConfigOptions, ProjectDeletionRequest, ProjectSummaryDto } from '../types/auth';
 import { UsaModule1View } from './UsaModule1View';
+import { EuModule1View } from './EuModule1View';
 
 export function UserProjectsSection() {
   const [subTab, setSubTab] = useState<'my' | 'shared' | 'create'>('my');
@@ -225,6 +226,14 @@ export function UserProjectsSection() {
   }, [projects, searchQuery, regionFilter, sortBy]);
 
   if (activeM1Project) {
+    if (activeM1Project.regionCode === 'EU_EMA') {
+      return (
+        <EuModule1View
+          project={activeM1Project}
+          onBack={() => setActiveM1Project(null)}
+        />
+      );
+    }
     return (
       <UsaModule1View
         project={activeM1Project}
@@ -725,7 +734,7 @@ export function UserProjectsSection() {
                       </td>
                       <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'inline-flex', gap: '6px' }}>
-                          {p.regionCode === 'US_FDA' && (
+                          {(p.regionCode === 'US_FDA' || p.regionCode === 'EU_EMA') && (
                             <button
                               type="button"
                               onClick={() => setActiveM1Project(p)}

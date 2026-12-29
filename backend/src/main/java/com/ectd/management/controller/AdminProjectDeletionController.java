@@ -26,6 +26,7 @@ public class AdminProjectDeletionController {
     private final ProjectPermissionRepository projectPermissionRepository;
     private final ProjectAdminRepository projectAdminRepository;
     private final ProjectAuditLogRepository projectAuditLogRepository;
+    private final EuEnvelopeRepository euEnvelopeRepository;
     private final DocumentStorageService storageService;
     private final ActivityLogService activityLogService;
 
@@ -39,6 +40,7 @@ public class AdminProjectDeletionController {
             ProjectPermissionRepository projectPermissionRepository,
             ProjectAdminRepository projectAdminRepository,
             ProjectAuditLogRepository projectAuditLogRepository,
+            EuEnvelopeRepository euEnvelopeRepository,
             DocumentStorageService storageService,
             ActivityLogService activityLogService) {
         this.deletionRequestRepository = deletionRequestRepository;
@@ -50,6 +52,7 @@ public class AdminProjectDeletionController {
         this.projectPermissionRepository = projectPermissionRepository;
         this.projectAdminRepository = projectAdminRepository;
         this.projectAuditLogRepository = projectAuditLogRepository;
+        this.euEnvelopeRepository = euEnvelopeRepository;
         this.storageService = storageService;
         this.activityLogService = activityLogService;
     }
@@ -102,6 +105,7 @@ public class AdminProjectDeletionController {
             projectMemberRepository.deleteByProjectId(project.getId());
             projectPermissionRepository.deleteByProjectId(project.getId());
             projectAdminRepository.deleteByProjectId(project.getId());
+            euEnvelopeRepository.deleteByProjectId(project.getId());
             projectRepository.delete(project);
         }
 

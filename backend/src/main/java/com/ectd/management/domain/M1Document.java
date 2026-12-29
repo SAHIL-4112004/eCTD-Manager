@@ -35,6 +35,16 @@ public class M1Document {
     private String previousVersionId;
     private M1DocumentStatus documentStatus = M1DocumentStatus.UPLOADED;
 
+    // EU Module 1 metadata (nullable for USA documents)
+    private String countryCode;
+    private String languageCode;
+    private String pidocType;
+    private String checksum;
+    private String checksumType;
+    private String sequenceNumber;
+    private String leafOperation;
+    private String leafTitle;
+
     public String getId() {
         return id;
     }
@@ -165,5 +175,69 @@ public class M1Document {
 
     public void setDocumentStatus(M1DocumentStatus documentStatus) {
         this.documentStatus = documentStatus;
+    }
+
+    public String getCountryCode() {
+        return countryCode;
+    }
+
+    public void setCountryCode(String countryCode) {
+        this.countryCode = countryCode;
+    }
+
+    public String getLanguageCode() {
+        return languageCode;
+    }
+
+    public void setLanguageCode(String languageCode) {
+        this.languageCode = languageCode;
+    }
+
+    public String getPidocType() {
+        return pidocType;
+    }
+
+    public void setPidocType(String pidocType) {
+        this.pidocType = pidocType;
+    }
+
+    public String getChecksum() {
+        return checksum;
+    }
+
+    public void setChecksum(String checksum) {
+        this.checksum = checksum;
+    }
+
+    public String getChecksumType() {
+        return checksumType;
+    }
+
+    public void setChecksumType(String checksumType) {
+        this.checksumType = checksumType;
+    }
+
+    public String getSequenceNumber() {
+        return sequenceNumber;
+    }
+
+    public void setSequenceNumber(String sequenceNumber) {
+        this.sequenceNumber = sequenceNumber;
+    }
+
+    public String getLeafOperation() {
+        return leafOperation;
+    }
+
+    public void setLeafOperation(String leafOperation) {
+        this.leafOperation = leafOperation;
+    }
+
+    public String getLeafTitle() {
+        return leafTitle;
+    }
+
+    public void setLeafTitle(String leafTitle) {
+        this.leafTitle = leafTitle;
     }
 }
