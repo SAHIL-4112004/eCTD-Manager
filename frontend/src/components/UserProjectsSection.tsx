@@ -738,6 +738,7 @@ export function UserProjectsSection() {
                             <button
                               type="button"
                               onClick={() => setActiveM1Project(p)}
+                              title="Open Module 1"
                               style={{
                                 display: 'inline-flex',
                                 alignItems: 'center',
@@ -751,7 +752,7 @@ export function UserProjectsSection() {
                                 fontWeight: 600,
                               }}
                             >
-                              <FolderOpen size={13} /> Module 1
+                              <FolderOpen size={13} /> Open
                             </button>
                           )}
                           {p.isDemo && (
