@@ -72,19 +72,31 @@ public class RegulatoryConfigSeeder implements CommandLineRunner {
         seedPackageIfMissing(us, v322, "FDA Regional Module 1 (eCTD v3.2.2 / US-v2.3)", "FDA-M1-v2.3",
                 "FDA eCTD v3.2.2 Module 1 Specifications v2.3", "FDA Regional Controlled Vocabulary (v2.3)",
                 "FDA eCTD v3.2.2 Validation Specifications", null);
-        seedPackageIfMissing(jp, v40, "PMDA / MHLW Japan Regional Implementation Package", "JP-M1-v4.0",
-                "Japan Regional Implementation Guide (PMDA / MHLW)", "Japan Controlled Vocabulary",
+        seedPackageIfMissing(jp, v40, "PMDA / MHLW Japan Regional Implementation Package (IG v1.6.0)", "JP-M1-v4.0",
+                "Japan eCTD v4.0 Implementation Guide v1.6.0", "Japan Controlled Vocabulary",
                 "Japan Regional Validation Requirements", "Japan OID Listing");
-        seedPackageIfMissing(eu, v40, "EMA / NCAs EU Regional Module 1 Package", "EU-M1-v4.0",
-                "EU Regional Module 1 Implementation Requirements (EMA / NCAs)", "EU Controlled Vocabularies",
-                "EU Validation Specifications", null);
-        seedPackageIfMissing(eu, v322, "EMA / NCAs EU Module 1 (Transition v3.2.2)", "EU-M1-v3.2.2",
-                "EU Module 1 Specification v3.2.2", "EU Controlled Vocabularies (v3.2.2)",
-                "EU Validation Criteria", null);
+        seedPackageIfMissing(jp, v322, "PMDA / MHLW Japan Regional Module 1 (eCTD v3.2.2)", "JP-M1-v3.2.2",
+                "Japan Regional Module 1 Specification (eCTD v3.2.2)", "Japan Controlled Vocabulary (v3.2.2)",
+                "Japan Regional Validation Requirements (v3.2.2)", "Japan OID Listing");
+        seedPackageIfMissing(eu, v40, "EMA / NCAs EU eCTD v4.0 Implementation Package (IG v1.3)", "EU-M1-v4.0",
+                "EU eCTD v4.0 Implementation Guide v1.3", "EU Controlled Vocabularies (v4.0)",
+                "EU eCTD v4.0 Validation Specifications", null);
+        seedPackageIfMissing(eu, v322, "EMA / NCAs EU Module 1 v3.1.1 (eCTD v3.2.2)", "EU-M1-v3.2.2",
+                "EU Module 1 Specification v3.1.1", "EU Controlled Vocabularies (v3.2.2)",
+                "EU Validation Criteria v8.2", null);
 
-        upsertTemplate("US-v2.3 (eCTD v3.2.2)", "3.2.2", 1);
-        upsertTemplate("US-v4.0", "4.0", 2);
-        upsertTemplate("EU-v3.1.1 (eCTD v3.2.2)", "3.2.2", 3);
+        // Deactivate legacy EU-v3.1.1 template name so the exact requested EU templates appear cleanly
+        templateRepository.findByName("EU-v3.1.1 (eCTD v3.2.2)").ifPresent(old -> {
+            old.setActive(false);
+            templateRepository.save(old);
+        });
+
+        upsertTemplate("US-v2.3 (eCTD v3.2.2)", "3.2.2", "US_FDA", 1);
+        upsertTemplate("US-v4.0", "4.0", "US_FDA", 2);
+        upsertTemplate("EU-v3.2.2 (eCTD v3.2.2 – EU Module 1 v3.1.1)", "3.2.2", "EU_EMA", 3);
+        upsertTemplate("EU-v4.0 (eCTD v4.0 – EU Implementation Guide v1.3)", "4.0", "EU_EMA", 4);
+        upsertTemplate("JP-v3.2.2 (eCTD v3.2.2 – Japan Regional Module 1)", "3.2.2", "JP_PMDA", 5);
+        upsertTemplate("JP-v4.0 (eCTD v4.0 – Japan Implementation Guide v1.6.0)", "4.0", "JP_PMDA", 6);
 
         syncPublishTypes(List.of("eCTD", "NeeS"));
         syncDepartments(List.of(
@@ -139,10 +151,11 @@ public class RegulatoryConfigSeeder implements CommandLineRunner {
         }
     }
 
-    private void upsertTemplate(String name, String ectdVersion, int order) {
+    private void upsertTemplate(String name, String ectdVersion, String regionCode, int order) {
         ProjectTemplate t = templateRepository.findByName(name).orElseGet(ProjectTemplate::new);
         t.setName(name);
         t.setEctdVersionNumber(ectdVersion);
+        t.setRegionCode(regionCode);
         t.setSortOrder(order);
         t.setActive(true);
         templateRepository.save(t);

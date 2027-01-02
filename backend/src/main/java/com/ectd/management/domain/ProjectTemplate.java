@@ -17,6 +17,8 @@ public class ProjectTemplate {
 
     private String ectdVersionNumber;
 
+    private String regionCode; // US_FDA, EU_EMA, JP_PMDA
+
     private int sortOrder = 0;
 
     private boolean active = true;
@@ -43,6 +45,14 @@ public class ProjectTemplate {
 
     public void setEctdVersionNumber(String ectdVersionNumber) {
         this.ectdVersionNumber = ectdVersionNumber;
+    }
+
+    public String getRegionCode() {
+        return regionCode;
+    }
+
+    public void setRegionCode(String regionCode) {
+        this.regionCode = regionCode;
     }
 
     public int getSortOrder() {

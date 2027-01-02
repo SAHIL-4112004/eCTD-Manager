@@ -5,6 +5,115 @@ import { ProjectConfigOptions, ProjectDeletionRequest, ProjectSummaryDto } from 
 import { UsaModule1View } from './UsaModule1View';
 import { EuModule1View } from './EuModule1View';
 
+const EU_PROCEDURE_TYPES = [
+  'Centralised Procedure (CP)',
+  'Decentralised Procedure (DCP)',
+  'Mutual Recognition Procedure (MRP)',
+  'National Procedure (NP)',
+];
+
+const EU_INITIAL_APPLICATIONS = [
+  'Initial Marketing Authorisation Application (MAA)',
+  'Generic Application',
+  'Hybrid Application',
+  'Biosimilar Application',
+  'Well-established Use Application',
+  'Fixed Combination Application',
+  'Informed Consent Application',
+];
+
+const EU_POST_AUTH_APPLICATIONS = [
+  'Type IA Variation',
+  'Type IB Variation',
+  'Type II Variation',
+  'Extension Application',
+  'Renewal Application',
+  'Line Extension',
+  'Transfer of Marketing Authorisation',
+  'Grouped Variations',
+  'Worksharing Variation',
+];
+
+const EU_SUBMISSION_TYPES = [
+  'Original Submission (sequence 0000)',
+  'Response to List of Questions (LoQ)',
+  'Response to Outstanding Issues',
+  'Response to Request for Supplementary Information',
+  'Additional Information',
+  'Variation Submission',
+  'Renewal Submission',
+  'Annual Reassessment (where applicable)',
+  'Post-authorisation Measure (PAM)',
+  'Periodic Safety Update Report (PSUR)',
+  'Follow-up Measures (FUM)',
+  'Withdrawal Submission',
+];
+
+const EU_REGULATORY_ACTIVITIES = [
+  'MAA',
+  'Variation',
+  'Renewal',
+  'Extension',
+  'PSUR / PSUSA',
+  'Post-authorisation Measure (PAM)',
+  'Referral',
+  'Transfer of MA',
+  'Withdrawal',
+];
+
+const EU_MEMBER_STATES = [
+  'Austria (AT)', 'Belgium (BE)', 'Bulgaria (BG)', 'Croatia (HR)', 'Cyprus (CY)',
+  'Czech Republic (CZ)', 'Denmark (DK)', 'Estonia (EE)', 'Finland (FI)', 'France (FR)',
+  'Germany (DE)', 'Greece (EL)', 'Hungary (HU)', 'Iceland (IS)', 'Ireland (IE)',
+  'Italy (IT)', 'Latvia (LV)', 'Liechtenstein (LI)', 'Lithuania (LT)', 'Luxembourg (LU)',
+  'Malta (MT)', 'Netherlands (NL)', 'Norway (NO)', 'Poland (PL)', 'Portugal (PT)',
+  'Romania (RO)', 'Slovakia (SK)', 'Slovenia (SI)', 'Spain (ES)', 'Sweden (SE)',
+  'UK Northern Ireland (XI)',
+];
+
+const JP_APPLICATION_CATEGORIES = [
+  'New Drug Application',
+  'Generic Drug Application',
+  'Partial Change Approval Application',
+  'Minor Change Notification',
+  'Biosimilar Application',
+  'OTC Drug Application',
+  'Orphan Drug Application',
+  'New Dosage Form Application',
+  'New Combination Drug Application',
+  'Drug Master File (MF) – Registration',
+  'MF – Amendment',
+  'MF – Change Notification',
+];
+
+const JP_SUBMISSION_TYPES = [
+  'Original Submission',
+  'Amendment / Revised Submission',
+  'Partial Change Approval Submission',
+  'Minor Change Notification',
+  'Response to PMDA Queries',
+  'Additional Information Submission',
+  'Revised eCTD Submission',
+  'Electronic Study Data Submission',
+  'Replacement Submission',
+  'Withdrawal Submission',
+];
+
+const JP_SUBMISSION_CLASSIFICATIONS = [
+  'New application',
+  'Partial change',
+  'Minor change',
+  'Drug Master File (MF)',
+];
+
+const JP_SUBMISSION_ROUTES = [
+  'PMDA Gateway submission',
+  'Electronic media (CD/DVD)',
+  'Other applicable route',
+];
+
+const JP_REVIEW_STATUSES = ['Active', 'Suspended'];
+
 export function UserProjectsSection() {
   const [subTab, setSubTab] = useState<'my' | 'shared' | 'create'>('my');
   const [projects, setProjects] = useState<ProjectSummaryDto[]>([]);
@@ -35,6 +144,35 @@ export function UserProjectsSection() {
   const [applicationCenter, setApplicationCenter] = useState('');
   const [applicationType, setApplicationType] = useState('');
   const [submissionType, setSubmissionType] = useState('');
+
+  // EU (EMA) state
+  const [euProcedureType, setEuProcedureType] = useState('');
+  const [euApplicationCategory, setEuApplicationCategory] = useState<'INITIAL' | 'POST_AUTH' | ''>('');
+  const [euApplicationType, setEuApplicationType] = useState('');
+  const [euSubmissionType, setEuSubmissionType] = useState('');
+  const [euProcedureNumber, setEuProcedureNumber] = useState('');
+  const [euProductName, setEuProductName] = useState('');
+  const [euInn, setEuInn] = useState('');
+  const [euMah, setEuMah] = useState('');
+  const [euRms, setEuRms] = useState('');
+  const [euCms, setEuCms] = useState<string[]>([]);
+  const [euRegulatoryActivity, setEuRegulatoryActivity] = useState('');
+  const [euRelatedSequence, setEuRelatedSequence] = useState('');
+  const [euSequenceNumber, setEuSequenceNumber] = useState('');
+
+  // Japan (PMDA) state
+  const [jpApplicationCategory, setJpApplicationCategory] = useState('');
+  const [jpSubmissionType, setJpSubmissionType] = useState('');
+  const [jpReceiptNumber, setJpReceiptNumber] = useState('');
+  const [jpApplicationNumber, setJpApplicationNumber] = useState('');
+  const [jpProductName, setJpProductName] = useState('');
+  const [jpGenericName, setJpGenericName] = useState('');
+  const [jpApplicantName, setJpApplicantName] = useState('');
+  const [jpSubmissionClassification, setJpSubmissionClassification] = useState('');
+  const [jpSequenceNumber, setJpSequenceNumber] = useState('');
+  const [jpPreviousSequence, setJpPreviousSequence] = useState('');
+  const [jpSubmissionRoute, setJpSubmissionRoute] = useState('');
+  const [jpReviewStatus, setJpReviewStatus] = useState('');
 
   const [remarks, setRemarks] = useState('');
   const [adminSearch, setAdminSearch] = useState('');
@@ -99,19 +237,62 @@ export function UserProjectsSection() {
 
   const selectedRegionObj = options?.regions?.find((r) => r.id === regionId) || null;
   const isUsFda = selectedRegionObj?.code === 'US_FDA';
+  const isEuEma = selectedRegionObj?.code === 'EU_EMA';
+  const isJpPmda = selectedRegionObj?.code === 'JP_PMDA';
+
+  const regionTemplates = useMemo(() => {
+    if (!options?.templates) return [];
+    if (!selectedRegionObj) return options.templates;
+    return options.templates.filter((t) => !t.regionCode || t.regionCode === selectedRegionObj.code);
+  }, [options, selectedRegionObj]);
+
+  const regionPublishTypes = useMemo(() => {
+    if (!options?.publishTypes) return [];
+    if (isEuEma || isJpPmda) {
+      return options.publishTypes.filter((pt) => pt.name.toLowerCase() === 'ectd');
+    }
+    return options.publishTypes;
+  }, [options, isEuEma, isJpPmda]);
+
+  const selectedTemplateObj = options?.templates?.find((t) => t.id === templateId) || null;
+  const selectedEctdVersion = selectedTemplateObj?.extra || '';
+
+  const clearRegionSpecificFields = () => {
+    setApplicationCenter('');
+    setApplicationType('');
+    setSubmissionType('');
+    setEuProcedureType('');
+    setEuApplicationCategory('');
+    setEuApplicationType('');
+    setEuSubmissionType('');
+    setEuProcedureNumber('');
+    setEuProductName('');
+    setEuInn('');
+    setEuMah('');
+    setEuRms('');
+    setEuCms([]);
+    setEuRegulatoryActivity('');
+    setEuRelatedSequence('');
+    setEuSequenceNumber('');
+    setJpApplicationCategory('');
+    setJpSubmissionType('');
+    setJpReceiptNumber('');
+    setJpApplicationNumber('');
+    setJpProductName('');
+    setJpGenericName('');
+    setJpApplicantName('');
+    setJpSubmissionClassification('');
+    setJpSequenceNumber('');
+    setJpPreviousSequence('');
+    setJpSubmissionRoute('');
+    setJpReviewStatus('');
+  };
 
   const handleRegionChange = (newRegionId: string) => {
     setRegionId(newRegionId);
-    const nextRegion = options?.regions?.find((r) => r.id === newRegionId);
-    if (nextRegion?.code !== 'US_FDA') {
-      setApplicationCenter('');
-      setApplicationType('');
-      setSubmissionType('');
-    } else {
-      setApplicationCenter('');
-      setApplicationType('');
-      setSubmissionType('');
-    }
+    setTemplateId('');
+    setPublishTypeId('');
+    clearRegionSpecificFields();
   };
 
   const resetForm = () => {
@@ -122,9 +303,7 @@ export function UserProjectsSection() {
     setDepartmentId('');
     setClientId('');
     setProjectTypeId('');
-    setApplicationCenter('');
-    setApplicationType('');
-    setSubmissionType('');
+    clearRegionSpecificFields();
     setRemarks('');
     setAdminSearch('');
     setDefaultAdminId('');
@@ -139,6 +318,40 @@ export function UserProjectsSection() {
     if (isUsFda && (!applicationCenter || !applicationType || !submissionType)) {
       setError('Center, Application, and Submission are required for US (FDA) projects.');
       return;
+    }
+
+    if (isEuEma) {
+      if (!euProcedureType || !euApplicationCategory || !euApplicationType || !euSubmissionType) {
+        setError('Procedure Type, Application Category, Application Type, and Submission Type are required for EU (EMA) projects.');
+        return;
+      }
+      if (euSequenceNumber && selectedEctdVersion === '3.2.2' && !/^\d{4}$/.test(euSequenceNumber.trim())) {
+        setError('EU eCTD v3.2.2 Sequence Number must be a 4-digit number (e.g. 0000).');
+        return;
+      }
+      if (euSubmissionType === 'Original Submission (sequence 0000)' && euSequenceNumber && euSequenceNumber.trim() !== '0000') {
+        setError('EU Original Submission must start with sequence 0000.');
+        return;
+      }
+      if (euSubmissionType.startsWith('Response to ') && !euRelatedSequence.trim()) {
+        setError('Related Sequence is required for EU response submissions.');
+        return;
+      }
+    }
+
+    if (isJpPmda) {
+      if (!jpApplicationCategory || !jpSubmissionType) {
+        setError('Application Category and Submission Type are required for Japan (PMDA) projects.');
+        return;
+      }
+      if (jpSequenceNumber && selectedEctdVersion === '3.2.2' && !/^\d{4}$/.test(jpSequenceNumber.trim())) {
+        setError('Japan eCTD v3.2.2 Sequence Number must be a 4-digit number (e.g. 0000).');
+        return;
+      }
+      if (jpPreviousSequence && jpSequenceNumber && jpPreviousSequence.trim() === jpSequenceNumber.trim()) {
+        setError('Previous Sequence cannot be identical to the current Sequence Number.');
+        return;
+      }
     }
 
     if (!copyUserRights) {
@@ -159,6 +372,31 @@ export function UserProjectsSection() {
         applicationCenter: isUsFda ? applicationCenter : null,
         applicationType: isUsFda ? applicationType : null,
         submissionType: isUsFda ? submissionType : null,
+        euProcedureType: isEuEma ? euProcedureType : null,
+        euApplicationCategory: isEuEma ? euApplicationCategory : null,
+        euApplicationType: isEuEma ? euApplicationType : null,
+        euSubmissionType: isEuEma ? euSubmissionType : null,
+        euProcedureNumber: isEuEma ? euProcedureNumber || null : null,
+        euProductName: isEuEma ? euProductName || null : null,
+        euInn: isEuEma ? euInn || null : null,
+        euMah: isEuEma ? euMah || null : null,
+        euRms: isEuEma ? euRms || null : null,
+        euCms: isEuEma && euCms.length > 0 ? euCms : null,
+        euRegulatoryActivity: isEuEma ? euRegulatoryActivity || null : null,
+        euRelatedSequence: isEuEma ? euRelatedSequence || null : null,
+        euSequenceNumber: isEuEma ? euSequenceNumber || null : null,
+        jpApplicationCategory: isJpPmda ? jpApplicationCategory : null,
+        jpSubmissionType: isJpPmda ? jpSubmissionType : null,
+        jpReceiptNumber: isJpPmda ? jpReceiptNumber || null : null,
+        jpApplicationNumber: isJpPmda ? jpApplicationNumber || null : null,
+        jpProductName: isJpPmda ? jpProductName || null : null,
+        jpGenericName: isJpPmda ? jpGenericName || null : null,
+        jpApplicantName: isJpPmda ? jpApplicantName || null : null,
+        jpSubmissionClassification: isJpPmda ? jpSubmissionClassification || null : null,
+        jpSequenceNumber: isJpPmda ? jpSequenceNumber || null : null,
+        jpPreviousSequence: isJpPmda ? jpPreviousSequence || null : null,
+        jpSubmissionRoute: isJpPmda ? jpSubmissionRoute || null : null,
+        jpReviewStatus: isJpPmda ? jpReviewStatus || null : null,
         remarks,
         defaultAdminId,
         copyUserRights: copyUserRights === 'YES',
@@ -371,7 +609,7 @@ export function UserProjectsSection() {
                   style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px' }}
                 >
                   <option value="">Select an option</option>
-                  {options?.templates?.map((t) => (
+                  {regionTemplates.map((t) => (
                     <option key={t.id} value={t.id}>{t.name}</option>
                   ))}
                 </select>
@@ -388,7 +626,7 @@ export function UserProjectsSection() {
                   style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px' }}
                 >
                   <option value="">Select an option</option>
-                  {options?.publishTypes?.map((pt) => (
+                  {regionPublishTypes.map((pt) => (
                     <option key={pt.id} value={pt.id}>{pt.name}</option>
                   ))}
                 </select>
@@ -539,6 +777,437 @@ export function UserProjectsSection() {
                     <option value="">Select an option</option>
                     {options?.fdaSubmissions?.map((s) => (
                       <option key={s.id} value={s.name}>{s.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* EU (EMA) Application Configuration */}
+          {isEuEma && (
+            <div style={{ border: '1px solid #bfdbfe', background: '#f8fafc', borderRadius: '10px', padding: '18px' }}>
+              <h2 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '14px', color: '#0f4c81' }}>
+                European Union (EMA) Application Configuration
+              </h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Procedure Type *
+                  </label>
+                  <select
+                    required={isEuEma}
+                    value={euProcedureType}
+                    onChange={(e) => setEuProcedureType(e.target.value)}
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  >
+                    <option value="">Select an option</option>
+                    {EU_PROCEDURE_TYPES.map((p) => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Application Category *
+                  </label>
+                  <select
+                    required={isEuEma}
+                    value={euApplicationCategory}
+                    onChange={(e) => {
+                      setEuApplicationCategory(e.target.value as 'INITIAL' | 'POST_AUTH' | '');
+                      setEuApplicationType('');
+                    }}
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  >
+                    <option value="">Select an option</option>
+                    <option value="INITIAL">Initial / Marketing Authorisation Application</option>
+                    <option value="POST_AUTH">Post-authorisation Application</option>
+                  </select>
+                </div>
+
+                {euApplicationCategory === 'INITIAL' && (
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                      Application *
+                    </label>
+                    <select
+                      required={isEuEma && euApplicationCategory === 'INITIAL'}
+                      value={euApplicationType}
+                      onChange={(e) => setEuApplicationType(e.target.value)}
+                      style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                    >
+                      <option value="">Select an option</option>
+                      {EU_INITIAL_APPLICATIONS.map((a) => (
+                        <option key={a} value={a}>{a}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {euApplicationCategory === 'POST_AUTH' && (
+                  <div>
+                    <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                      Post-authorisation Application *
+                    </label>
+                    <select
+                      required={isEuEma && euApplicationCategory === 'POST_AUTH'}
+                      value={euApplicationType}
+                      onChange={(e) => setEuApplicationType(e.target.value)}
+                      style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                    >
+                      <option value="">Select an option</option>
+                      {EU_POST_AUTH_APPLICATIONS.map((a) => (
+                        <option key={a} value={a}>{a}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Submission Type *
+                  </label>
+                  <select
+                    required={isEuEma}
+                    value={euSubmissionType}
+                    onChange={(e) => setEuSubmissionType(e.target.value)}
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  >
+                    <option value="">Select an option</option>
+                    {EU_SUBMISSION_TYPES.map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Procedure Number
+                  </label>
+                  <input
+                    type="text"
+                    value={euProcedureNumber}
+                    onChange={(e) => setEuProcedureNumber(e.target.value)}
+                    placeholder="e.g. EMEA/H/C/000123"
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Product Name
+                  </label>
+                  <input
+                    type="text"
+                    value={euProductName}
+                    onChange={(e) => setEuProductName(e.target.value)}
+                    placeholder="Enter medicinal product name"
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    INN
+                  </label>
+                  <input
+                    type="text"
+                    value={euInn}
+                    onChange={(e) => setEuInn(e.target.value)}
+                    placeholder="Enter International Nonproprietary Name"
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Marketing Authorisation Holder
+                  </label>
+                  <input
+                    type="text"
+                    value={euMah}
+                    onChange={(e) => setEuMah(e.target.value)}
+                    placeholder="Enter MAH"
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    RMS (Reference Member State)
+                  </label>
+                  <select
+                    value={euRms}
+                    onChange={(e) => setEuRms(e.target.value)}
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  >
+                    <option value="">Select an option</option>
+                    {EU_MEMBER_STATES.map((ms) => (
+                      <option key={ms} value={ms}>{ms}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Regulatory Activity
+                  </label>
+                  <select
+                    value={euRegulatoryActivity}
+                    onChange={(e) => setEuRegulatoryActivity(e.target.value)}
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  >
+                    <option value="">Select an option</option>
+                    {EU_REGULATORY_ACTIVITIES.map((act) => (
+                      <option key={act} value={act}>{act}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Sequence Number {selectedEctdVersion === '3.2.2' ? '(4-digit, e.g. 0000)' : selectedEctdVersion === '4.0' ? '(v4.0 sequence)' : ''}
+                  </label>
+                  <input
+                    type="text"
+                    value={euSequenceNumber}
+                    onChange={(e) => setEuSequenceNumber(e.target.value)}
+                    placeholder={selectedEctdVersion === '4.0' ? 'Enter v4.0 sequence identifier' : 'e.g. 0000'}
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Related Sequence {euSubmissionType.startsWith('Response to ') ? '*' : ''}
+                  </label>
+                  <input
+                    type="text"
+                    required={isEuEma && euSubmissionType.startsWith('Response to ')}
+                    value={euRelatedSequence}
+                    onChange={(e) => setEuRelatedSequence(e.target.value)}
+                    placeholder="e.g. 0000"
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  />
+                </div>
+
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
+                    CMS (Concerned Member States — Multi-select)
+                  </label>
+                  <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))',
+                    gap: '6px',
+                    maxHeight: '140px',
+                    overflowY: 'auto',
+                    padding: '10px',
+                    border: '1px solid var(--border)',
+                    borderRadius: '8px',
+                    background: '#fff',
+                    fontSize: '12px',
+                  }}>
+                    {EU_MEMBER_STATES.map((ms) => {
+                      const checked = euCms.includes(ms);
+                      return (
+                        <label key={ms} style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setEuCms((prev) =>
+                                prev.includes(ms) ? prev.filter((x) => x !== ms) : [...prev, ms]
+                              )
+                            }
+                          />
+                          <span>{ms}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Japan (PMDA) Application Configuration */}
+          {isJpPmda && (
+            <div style={{ border: '1px solid #bfdbfe', background: '#f8fafc', borderRadius: '10px', padding: '18px' }}>
+              <h2 style={{ fontSize: '15px', fontWeight: 700, marginBottom: '14px', color: '#0f4c81' }}>
+                Japan (PMDA) Application Configuration
+              </h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Application Category *
+                  </label>
+                  <select
+                    required={isJpPmda}
+                    value={jpApplicationCategory}
+                    onChange={(e) => setJpApplicationCategory(e.target.value)}
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  >
+                    <option value="">Select an option</option>
+                    {JP_APPLICATION_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Submission Type *
+                  </label>
+                  <select
+                    required={isJpPmda}
+                    value={jpSubmissionType}
+                    onChange={(e) => setJpSubmissionType(e.target.value)}
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  >
+                    <option value="">Select an option</option>
+                    {JP_SUBMISSION_TYPES.map((s) => (
+                      <option key={s} value={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    PMDA eCTD Receipt Number
+                  </label>
+                  <input
+                    type="text"
+                    value={jpReceiptNumber}
+                    onChange={(e) => setJpReceiptNumber(e.target.value)}
+                    placeholder="Enter PMDA eCTD Receipt Number"
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Application Number
+                  </label>
+                  <input
+                    type="text"
+                    value={jpApplicationNumber}
+                    onChange={(e) => setJpApplicationNumber(e.target.value)}
+                    placeholder="Enter application reference"
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Product Name
+                  </label>
+                  <input
+                    type="text"
+                    value={jpProductName}
+                    onChange={(e) => setJpProductName(e.target.value)}
+                    placeholder="Enter brand name"
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Generic Name
+                  </label>
+                  <input
+                    type="text"
+                    value={jpGenericName}
+                    onChange={(e) => setJpGenericName(e.target.value)}
+                    placeholder="Enter active ingredient"
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Applicant Name
+                  </label>
+                  <input
+                    type="text"
+                    value={jpApplicantName}
+                    onChange={(e) => setJpApplicantName(e.target.value)}
+                    placeholder="Enter applicant / sponsor"
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Submission Classification
+                  </label>
+                  <select
+                    value={jpSubmissionClassification}
+                    onChange={(e) => setJpSubmissionClassification(e.target.value)}
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  >
+                    <option value="">Select an option</option>
+                    {JP_SUBMISSION_CLASSIFICATIONS.map((sc) => (
+                      <option key={sc} value={sc}>{sc}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Sequence Number {selectedEctdVersion === '3.2.2' ? '(4-digit, e.g. 0000)' : selectedEctdVersion === '4.0' ? '(v4.0 sequence)' : ''}
+                  </label>
+                  <input
+                    type="text"
+                    value={jpSequenceNumber}
+                    onChange={(e) => setJpSequenceNumber(e.target.value)}
+                    placeholder={selectedEctdVersion === '4.0' ? 'Enter v4.0 sequence identifier' : 'e.g. 0000'}
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Previous Sequence
+                  </label>
+                  <input
+                    type="text"
+                    value={jpPreviousSequence}
+                    onChange={(e) => setJpPreviousSequence(e.target.value)}
+                    placeholder="Reference to previous submitted version"
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Submission Route
+                  </label>
+                  <select
+                    value={jpSubmissionRoute}
+                    onChange={(e) => setJpSubmissionRoute(e.target.value)}
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  >
+                    <option value="">Select an option</option>
+                    {JP_SUBMISSION_ROUTES.map((sr) => (
+                      <option key={sr} value={sr}>{sr}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                    Review Status
+                  </label>
+                  <select
+                    value={jpReviewStatus}
+                    onChange={(e) => setJpReviewStatus(e.target.value)}
+                    style={{ width: '100%', padding: '9px 10px', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', background: '#fff' }}
+                  >
+                    <option value="">Select an option</option>
+                    {JP_REVIEW_STATUSES.map((rs) => (
+                      <option key={rs} value={rs}>{rs}</option>
                     ))}
                   </select>
                 </div>
@@ -878,6 +1547,39 @@ export function UserProjectsSection() {
                   <div><strong>FDA Center:</strong><div>{viewingProject.applicationCenter || '-'}</div></div>
                   <div><strong>FDA Application:</strong><div>{viewingProject.applicationType || '-'}</div></div>
                   <div><strong>FDA Submission:</strong><div>{viewingProject.submissionType || '-'}</div></div>
+                </>
+              )}
+              {viewingProject.regionCode === 'EU_EMA' && (
+                <>
+                  <div><strong>Procedure Type:</strong><div>{viewingProject.euProcedureType || '-'}</div></div>
+                  <div><strong>Application Category:</strong><div>{viewingProject.euApplicationCategory || '-'}</div></div>
+                  <div><strong>Application Type:</strong><div>{viewingProject.euApplicationType || '-'}</div></div>
+                  <div><strong>Submission Type:</strong><div>{viewingProject.euSubmissionType || '-'}</div></div>
+                  <div><strong>Procedure Number:</strong><div>{viewingProject.euProcedureNumber || '-'}</div></div>
+                  <div><strong>Product Name:</strong><div>{viewingProject.euProductName || '-'}</div></div>
+                  <div><strong>INN:</strong><div>{viewingProject.euInn || '-'}</div></div>
+                  <div><strong>MAH:</strong><div>{viewingProject.euMah || '-'}</div></div>
+                  <div><strong>RMS:</strong><div>{viewingProject.euRms || '-'}</div></div>
+                  <div><strong>CMS:</strong><div>{viewingProject.euCms?.join(', ') || '-'}</div></div>
+                  <div><strong>Regulatory Activity:</strong><div>{viewingProject.euRegulatoryActivity || '-'}</div></div>
+                  <div><strong>Sequence Number:</strong><div>{viewingProject.euSequenceNumber || '-'}</div></div>
+                  <div><strong>Related Sequence:</strong><div>{viewingProject.euRelatedSequence || '-'}</div></div>
+                </>
+              )}
+              {viewingProject.regionCode === 'JP_PMDA' && (
+                <>
+                  <div><strong>Application Category:</strong><div>{viewingProject.jpApplicationCategory || '-'}</div></div>
+                  <div><strong>Submission Type:</strong><div>{viewingProject.jpSubmissionType || '-'}</div></div>
+                  <div><strong>PMDA Receipt Number:</strong><div>{viewingProject.jpReceiptNumber || '-'}</div></div>
+                  <div><strong>Application Number:</strong><div>{viewingProject.jpApplicationNumber || '-'}</div></div>
+                  <div><strong>Product Name:</strong><div>{viewingProject.jpProductName || '-'}</div></div>
+                  <div><strong>Generic Name:</strong><div>{viewingProject.jpGenericName || '-'}</div></div>
+                  <div><strong>Applicant Name:</strong><div>{viewingProject.jpApplicantName || '-'}</div></div>
+                  <div><strong>Submission Classification:</strong><div>{viewingProject.jpSubmissionClassification || '-'}</div></div>
+                  <div><strong>Sequence Number:</strong><div>{viewingProject.jpSequenceNumber || '-'}</div></div>
+                  <div><strong>Previous Sequence:</strong><div>{viewingProject.jpPreviousSequence || '-'}</div></div>
+                  <div><strong>Submission Route:</strong><div>{viewingProject.jpSubmissionRoute || '-'}</div></div>
+                  <div><strong>Review Status:</strong><div>{viewingProject.jpReviewStatus || '-'}</div></div>
                 </>
               )}
               <div><strong>Default Admin:</strong><div>{viewingProject.defaultAdminName}</div></div>

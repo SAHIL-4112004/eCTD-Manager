@@ -39,6 +39,7 @@ public class UserProjectController {
     private final M1DocumentRepository m1DocumentRepository;
     private final M1FormSubmissionRepository m1FormSubmissionRepository;
     private final ProjectDeletionRequestRepository deletionRequestRepository;
+    private final ProjectSequenceRepository sequenceRepository;
     private final ActivityLogService activityLogService;
 
     public UserProjectController(
@@ -59,6 +60,7 @@ public class UserProjectController {
             M1DocumentRepository m1DocumentRepository,
             M1FormSubmissionRepository m1FormSubmissionRepository,
             ProjectDeletionRequestRepository deletionRequestRepository,
+            ProjectSequenceRepository sequenceRepository,
             ActivityLogService activityLogService) {
         this.regionRepository = regionRepository;
         this.packageRepository = packageRepository;
@@ -77,10 +79,14 @@ public class UserProjectController {
         this.m1DocumentRepository = m1DocumentRepository;
         this.m1FormSubmissionRepository = m1FormSubmissionRepository;
         this.deletionRequestRepository = deletionRequestRepository;
+        this.sequenceRepository = sequenceRepository;
         this.activityLogService = activityLogService;
     }
 
     public record OptionDto(String id, String name, String extra) {
+    }
+
+    public record TemplateOptionDto(String id, String name, String extra, String regionCode) {
     }
 
     public record RegionalPackageDto(
@@ -113,7 +119,7 @@ public class UserProjectController {
 
     public record ProjectConfigOptionsResponse(
             List<RegulatoryRegion> regions,
-            List<OptionDto> templates,
+            List<TemplateOptionDto> templates,
             List<OptionDto> publishTypes,
             List<OptionDto> departments,
             List<OptionDto> clients,
@@ -136,6 +142,31 @@ public class UserProjectController {
             String applicationCenter,
             String applicationType,
             String submissionType,
+            String euProcedureType,
+            String euApplicationCategory,
+            String euApplicationType,
+            String euSubmissionType,
+            String euProcedureNumber,
+            String euProductName,
+            String euInn,
+            String euMah,
+            String euRms,
+            List<String> euCms,
+            String euRegulatoryActivity,
+            String euRelatedSequence,
+            String euSequenceNumber,
+            String jpApplicationCategory,
+            String jpSubmissionType,
+            String jpReceiptNumber,
+            String jpApplicationNumber,
+            String jpProductName,
+            String jpGenericName,
+            String jpApplicantName,
+            String jpSubmissionClassification,
+            String jpSequenceNumber,
+            String jpPreviousSequence,
+            String jpSubmissionRoute,
+            String jpReviewStatus,
             String remarks,
             @NotBlank(message = "Default Admin is required") String defaultAdminId,
             @NotNull(message = "Copy User Rights selection is required") Boolean copyUserRights
@@ -159,6 +190,31 @@ public class UserProjectController {
             String applicationCenter,
             String applicationType,
             String submissionType,
+            String euProcedureType,
+            String euApplicationCategory,
+            String euApplicationType,
+            String euSubmissionType,
+            String euProcedureNumber,
+            String euProductName,
+            String euInn,
+            String euMah,
+            String euRms,
+            List<String> euCms,
+            String euRegulatoryActivity,
+            String euRelatedSequence,
+            String euSequenceNumber,
+            String jpApplicationCategory,
+            String jpSubmissionType,
+            String jpReceiptNumber,
+            String jpApplicationNumber,
+            String jpProductName,
+            String jpGenericName,
+            String jpApplicantName,
+            String jpSubmissionClassification,
+            String jpSequenceNumber,
+            String jpPreviousSequence,
+            String jpSubmissionRoute,
+            String jpReviewStatus,
             String createdByName,
             String defaultAdminName,
             String status,
@@ -185,6 +241,31 @@ public class UserProjectController {
                     p.getApplicationCenter(),
                     p.getApplicationType(),
                     p.getSubmissionType(),
+                    p.getEuProcedureType(),
+                    p.getEuApplicationCategory(),
+                    p.getEuApplicationType(),
+                    p.getEuSubmissionType(),
+                    p.getEuProcedureNumber(),
+                    p.getEuProductName(),
+                    p.getEuInn(),
+                    p.getEuMah(),
+                    p.getEuRms(),
+                    p.getEuCms(),
+                    p.getEuRegulatoryActivity(),
+                    p.getEuRelatedSequence(),
+                    p.getEuSequenceNumber(),
+                    p.getJpApplicationCategory(),
+                    p.getJpSubmissionType(),
+                    p.getJpReceiptNumber(),
+                    p.getJpApplicationNumber(),
+                    p.getJpProductName(),
+                    p.getJpGenericName(),
+                    p.getJpApplicantName(),
+                    p.getJpSubmissionClassification(),
+                    p.getJpSequenceNumber(),
+                    p.getJpPreviousSequence(),
+                    p.getJpSubmissionRoute(),
+                    p.getJpReviewStatus(),
                     p.getCreatedByName(),
                     p.getDefaultAdminName(),
                     p.getStatus(),
@@ -206,8 +287,8 @@ public class UserProjectController {
                 }))
                 .toList();
 
-        List<OptionDto> templates = templateRepository.findByActiveTrueOrderBySortOrderAsc().stream()
-                .map(t -> new OptionDto(t.getId(), t.getName(), t.getEctdVersionNumber())).toList();
+        List<TemplateOptionDto> templates = templateRepository.findByActiveTrueOrderBySortOrderAsc().stream()
+                .map(t -> new TemplateOptionDto(t.getId(), t.getName(), t.getEctdVersionNumber(), t.getRegionCode())).toList();
         List<OptionDto> publishTypes = publishTypeRepository.findByActiveTrueOrderByNameAsc().stream()
                 .map(p -> new OptionDto(p.getId(), p.getName(), null)).toList();
         List<OptionDto> departments = departmentRepository.findByActiveTrueOrderByNameAsc().stream()
@@ -271,12 +352,28 @@ public class UserProjectController {
                 .orElse(regionPackages.get(0));
 
         boolean isUsFda = "US_FDA".equals(region.getCode());
-        String center = req.applicationCenter() != null ? req.applicationCenter().trim() : null;
-        String appType = req.applicationType() != null ? req.applicationType().trim() : null;
-        String subType = req.submissionType() != null ? req.submissionType().trim() : null;
+        boolean isEuEma = "EU_EMA".equals(region.getCode());
+        boolean isJpPmda = "JP_PMDA".equals(region.getCode());
+
+        if (template.getRegionCode() != null && !template.getRegionCode().equals(region.getCode())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Selected template does not belong to " + region.getName());
+        }
+
+        PublishType publishType = publishTypeRepository.findById(req.publishTypeId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid publish type"));
+
+        if ((isEuEma || isJpPmda) && !"eCTD".equalsIgnoreCase(publishType.getName())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Publish Type must be eCTD for " + region.getName() + " projects");
+        }
+
+        String center = trimOrNull(req.applicationCenter());
+        String appType = trimOrNull(req.applicationType());
+        String subType = trimOrNull(req.submissionType());
 
         if (isUsFda) {
-            if (center == null || center.isBlank() || appType == null || appType.isBlank() || subType == null || subType.isBlank()) {
+            if (center == null || appType == null || subType == null) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                         "Center, Application, and Submission are required for US (FDA) projects");
             }
@@ -286,8 +383,106 @@ public class UserProjectController {
             subType = null;
         }
 
-        PublishType publishType = publishTypeRepository.findById(req.publishTypeId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid publish type"));
+        // EU (EMA) validation
+        String euProcedureType = trimOrNull(req.euProcedureType());
+        String euAppCat = trimOrNull(req.euApplicationCategory());
+        String euAppType = trimOrNull(req.euApplicationType());
+        String euSubType = trimOrNull(req.euSubmissionType());
+        String euProcNum = trimOrNull(req.euProcedureNumber());
+        String euProdName = trimOrNull(req.euProductName());
+        String euInn = trimOrNull(req.euInn());
+        String euMah = trimOrNull(req.euMah());
+        String euRms = trimOrNull(req.euRms());
+        List<String> euCms = req.euCms() != null
+                ? req.euCms().stream().map(String::trim).filter(s -> !s.isEmpty()).distinct().toList()
+                : null;
+        String euRegAct = trimOrNull(req.euRegulatoryActivity());
+        String euRelSeq = trimOrNull(req.euRelatedSequence());
+        String euSeqNum = trimOrNull(req.euSequenceNumber());
+
+        if (isEuEma) {
+            if (euProcedureType == null || euAppCat == null || euAppType == null || euSubType == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Procedure Type, Application Category, Application Type, and Submission Type are required for EU (EMA) projects");
+            }
+            if (euSeqNum != null) {
+                if ("3.2.2".equals(template.getEctdVersionNumber()) && !euSeqNum.matches("\\d{4}")) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "EU eCTD v3.2.2 Sequence Number must be a 4-digit number (e.g. 0000)");
+                }
+                if ("Original Submission (sequence 0000)".equals(euSubType) && !"0000".equals(euSeqNum)) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "EU Original Submission must start with sequence 0000");
+                }
+            }
+            boolean isEuResponse = euSubType.startsWith("Response to ");
+            if (isEuResponse && euRelSeq == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Related Sequence is required for EU response submissions");
+            }
+            if (euRelSeq != null && euSeqNum != null && euRelSeq.equals(euSeqNum)
+                    && !"Original Submission (sequence 0000)".equals(euSubType)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Related Sequence must reference an earlier sequence than the current sequence");
+            }
+        } else {
+            euProcedureType = null;
+            euAppCat = null;
+            euAppType = null;
+            euSubType = null;
+            euProcNum = null;
+            euProdName = null;
+            euInn = null;
+            euMah = null;
+            euRms = null;
+            euCms = null;
+            euRegAct = null;
+            euRelSeq = null;
+            euSeqNum = null;
+        }
+
+        // Japan (PMDA) validation
+        String jpAppCat = trimOrNull(req.jpApplicationCategory());
+        String jpSubType = trimOrNull(req.jpSubmissionType());
+        String jpReceiptNum = trimOrNull(req.jpReceiptNumber());
+        String jpAppNum = trimOrNull(req.jpApplicationNumber());
+        String jpProdName = trimOrNull(req.jpProductName());
+        String jpGenName = trimOrNull(req.jpGenericName());
+        String jpApplicant = trimOrNull(req.jpApplicantName());
+        String jpSubClass = trimOrNull(req.jpSubmissionClassification());
+        String jpSeqNum = trimOrNull(req.jpSequenceNumber());
+        String jpPrevSeq = trimOrNull(req.jpPreviousSequence());
+        String jpSubRoute = trimOrNull(req.jpSubmissionRoute());
+        String jpRevStatus = trimOrNull(req.jpReviewStatus());
+
+        if (isJpPmda) {
+            if (jpAppCat == null || jpSubType == null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Application Category and Submission Type are required for Japan (PMDA) projects");
+            }
+            if (jpSeqNum != null && "3.2.2".equals(template.getEctdVersionNumber()) && !jpSeqNum.matches("\\d{4}")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Japan eCTD v3.2.2 Sequence Number must be a 4-digit number (e.g. 0000)");
+            }
+            if (jpPrevSeq != null && jpSeqNum != null && jpPrevSeq.equals(jpSeqNum)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Previous Sequence cannot be identical to the current Sequence Number");
+            }
+        } else {
+            jpAppCat = null;
+            jpSubType = null;
+            jpReceiptNum = null;
+            jpAppNum = null;
+            jpProdName = null;
+            jpGenName = null;
+            jpApplicant = null;
+            jpSubClass = null;
+            jpSeqNum = null;
+            jpPrevSeq = null;
+            jpSubRoute = null;
+            jpRevStatus = null;
+        }
+
         Department department = departmentRepository.findById(req.departmentId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid department"));
         Client client = clientRepository.findById(req.clientId())
@@ -324,7 +519,35 @@ public class UserProjectController {
         project.setApplicationCenter(center);
         project.setApplicationType(appType);
         project.setSubmissionType(subType);
-        project.setRemarks(req.remarks() != null ? req.remarks().trim() : null);
+
+        project.setEuProcedureType(euProcedureType);
+        project.setEuApplicationCategory(euAppCat);
+        project.setEuApplicationType(euAppType);
+        project.setEuSubmissionType(euSubType);
+        project.setEuProcedureNumber(euProcNum);
+        project.setEuProductName(euProdName);
+        project.setEuInn(euInn);
+        project.setEuMah(euMah);
+        project.setEuRms(euRms);
+        project.setEuCms(euCms);
+        project.setEuRegulatoryActivity(euRegAct);
+        project.setEuRelatedSequence(euRelSeq);
+        project.setEuSequenceNumber(euSeqNum);
+
+        project.setJpApplicationCategory(jpAppCat);
+        project.setJpSubmissionType(jpSubType);
+        project.setJpReceiptNumber(jpReceiptNum);
+        project.setJpApplicationNumber(jpAppNum);
+        project.setJpProductName(jpProdName);
+        project.setJpGenericName(jpGenName);
+        project.setJpApplicantName(jpApplicant);
+        project.setJpSubmissionClassification(jpSubClass);
+        project.setJpSequenceNumber(jpSeqNum);
+        project.setJpPreviousSequence(jpPrevSeq);
+        project.setJpSubmissionRoute(jpSubRoute);
+        project.setJpReviewStatus(jpRevStatus);
+
+        project.setRemarks(trimOrNull(req.remarks()));
         project.setDefaultAdminId(defaultAdmin.getId());
         project.setDefaultAdminName(defaultAdmin.getFullName());
         project.setCopyUserRights(req.copyUserRights());
@@ -333,6 +556,32 @@ public class UserProjectController {
         project.setCreatedByName(currentUser.getFullName());
 
         Project saved = projectRepository.save(project);
+
+        if (isEuEma && euSeqNum != null) {
+            ProjectSequence seq = new ProjectSequence();
+            seq.setProjectId(saved.getId());
+            seq.setRegionCode(region.getCode());
+            seq.setEctdVersion(template.getEctdVersionNumber());
+            seq.setLifecycleKey(euProcNum != null ? euProcNum : saved.getProjectCode());
+            seq.setSequenceNumber(euSeqNum);
+            seq.setRelatedSequenceNumber(euRelSeq);
+            seq.setSubmissionType(euSubType);
+            seq.setRegulatoryActivity(euRegAct);
+            seq.setCreatedByEmail(currentUser.getEmail());
+            sequenceRepository.save(seq);
+        } else if (isJpPmda && jpSeqNum != null) {
+            ProjectSequence seq = new ProjectSequence();
+            seq.setProjectId(saved.getId());
+            seq.setRegionCode(region.getCode());
+            seq.setEctdVersion(template.getEctdVersionNumber());
+            seq.setLifecycleKey(jpAppNum != null ? jpAppNum : saved.getProjectCode());
+            seq.setSequenceNumber(jpSeqNum);
+            seq.setRelatedSequenceNumber(jpPrevSeq);
+            seq.setSubmissionType(jpSubType);
+            seq.setRegulatoryActivity(jpAppCat);
+            seq.setCreatedByEmail(currentUser.getEmail());
+            sequenceRepository.save(seq);
+        }
 
         ProjectAdmin pa = new ProjectAdmin();
         pa.setProjectId(saved.getId());
@@ -617,6 +866,85 @@ public class UserProjectController {
     @GetMapping("/projects/delete-requests/my")
     public List<ProjectDeletionRequest> listMyDeletionRequests(@AuthenticationPrincipal UserAccount currentUser) {
         return deletionRequestRepository.findByRequestedByUserIdOrderByRequestedAtDesc(currentUser.getId());
+    }
+
+    public record CreateSequenceRequest(
+            @NotBlank(message = "Sequence Number is required") String sequenceNumber,
+            String relatedSequenceNumber,
+            @NotBlank(message = "Submission Type is required") String submissionType,
+            String regulatoryActivity
+    ) {
+    }
+
+    @GetMapping("/projects/{id}/sequences")
+    public List<ProjectSequence> listProjectSequences(
+            @AuthenticationPrincipal UserAccount currentUser,
+            @PathVariable String id) {
+        Project project = projectRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
+        boolean authorized = project.getCreatedByUserId().equals(currentUser.getId())
+                || project.getDefaultAdminId().equals(currentUser.getId())
+                || projectMemberRepository.existsByProjectIdAndUserId(id, currentUser.getId())
+                || projectPermissionRepository.existsByProjectIdAndUserId(id, currentUser.getId());
+        if (!authorized) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not authorized to view project sequences");
+        }
+        return sequenceRepository.findByProjectIdOrderByCreatedAtAsc(id);
+    }
+
+    @PostMapping("/projects/{id}/sequences")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ProjectSequence addProjectSequence(
+            @AuthenticationPrincipal UserAccount currentUser,
+            @PathVariable String id,
+            @Valid @RequestBody CreateSequenceRequest body) {
+        Project project = projectRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Project not found"));
+        if (!project.getCreatedByUserId().equals(currentUser.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the project creator can register sequences");
+        }
+
+        String seqNum = body.sequenceNumber().trim();
+        String relSeq = trimOrNull(body.relatedSequenceNumber());
+        if ("3.2.2".equals(project.getEctdVersionSnapshot()) && !seqNum.matches("\\d{4}")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Sequence Number must be 4 digits (e.g. 0001) for eCTD v3.2.2");
+        }
+
+        String lifecycleKey = "EU_EMA".equals(project.getRegionCode())
+                ? (project.getEuProcedureNumber() != null ? project.getEuProcedureNumber() : project.getProjectCode())
+                : "JP_PMDA".equals(project.getRegionCode())
+                    ? (project.getJpApplicationNumber() != null ? project.getJpApplicationNumber() : project.getProjectCode())
+                    : project.getProjectCode();
+
+        if (sequenceRepository.existsByProjectIdAndLifecycleKeyAndSequenceNumber(id, lifecycleKey, seqNum)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Duplicate sequence number " + seqNum + " in lifecycle " + lifecycleKey);
+        }
+
+        if (relSeq != null && !sequenceRepository.existsByProjectIdAndLifecycleKeyAndSequenceNumber(id, lifecycleKey, relSeq)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Related/Previous sequence " + relSeq + " does not exist in lifecycle " + lifecycleKey);
+        }
+
+        ProjectSequence seq = new ProjectSequence();
+        seq.setProjectId(id);
+        seq.setRegionCode(project.getRegionCode());
+        seq.setEctdVersion(project.getEctdVersionSnapshot());
+        seq.setLifecycleKey(lifecycleKey);
+        seq.setSequenceNumber(seqNum);
+        seq.setRelatedSequenceNumber(relSeq);
+        seq.setSubmissionType(body.submissionType().trim());
+        seq.setRegulatoryActivity(trimOrNull(body.regulatoryActivity()));
+        seq.setCreatedByEmail(currentUser.getEmail());
+        return sequenceRepository.save(seq);
+    }
+
+    private static String trimOrNull(String val) {
+        if (val == null || val.isBlank()) {
+            return null;
+        }
+        return val.trim();
     }
 
     private String generateUniqueProjectCode() {
