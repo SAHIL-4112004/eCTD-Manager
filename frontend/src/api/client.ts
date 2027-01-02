@@ -10,6 +10,8 @@ import {
   EuM1TreeResponse,
   GroupMemberProfile,
   GroupPayload,
+  JpM1DocumentDto,
+  JpM1TreeResponse,
   M1DocumentDto,
   M1DocumentVersionDto,
   M1FormSubmissionDto,
@@ -337,6 +339,72 @@ export const api = {
     }
     return res.blob();
   },
+
+  getJpM1Tree: (projectId: string) =>
+    request<JpM1TreeResponse>(`/api/user/projects/${projectId}/m1-jp/tree`),
+
+  uploadJpM1Files: async (projectId: string, elementId: string, files: File[]): Promise<JpM1DocumentDto[]> => {
+    const token = getStoredToken();
+    const formData = new FormData();
+    files.forEach((f) => formData.append('files', f));
+    const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-jp/elements/${encodeURIComponent(elementId)}/upload`), {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: formData,
+    });
+    if (!res.ok) {
+      let msg = `Upload failed (${res.status})`;
+      try {
+        const body = (await res.json()) as { message?: string };
+        if (body.message) msg = body.message;
+      } catch {
+        // ignore
+      }
+      throw new Error(msg);
+    }
+    return (await res.json()) as JpM1DocumentDto[];
+  },
+
+  replaceJpM1Document: async (projectId: string, documentId: string, file: File): Promise<JpM1DocumentDto> => {
+    const token = getStoredToken();
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-jp/documents/${documentId}/replace`), {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: formData,
+    });
+    if (!res.ok) {
+      let msg = `Replace failed (${res.status})`;
+      try {
+        const body = (await res.json()) as { message?: string };
+        if (body.message) msg = body.message;
+      } catch {
+        // ignore
+      }
+      throw new Error(msg);
+    }
+    return (await res.json()) as JpM1DocumentDto;
+  },
+
+  downloadJpM1DocumentBlob: async (projectId: string, documentId: string, inline: boolean): Promise<Blob> => {
+    const token = getStoredToken();
+    const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-jp/documents/${documentId}/download?inline=${inline}`), {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to fetch document (${res.status})`);
+    }
+    return res.blob();
+  },
+
+  getJpM1DocumentVersions: (projectId: string, documentId: string) =>
+    request<JpM1DocumentDto[]>(`/api/user/projects/${projectId}/m1-jp/documents/${documentId}/versions`),
+
+  deleteJpM1Document: (projectId: string, documentId: string) =>
+    request<void>(`/api/user/projects/${projectId}/m1-jp/documents/${documentId}`, {
+      method: 'DELETE',
+    }),
 
   listUsers: () => request<UserAccount[]>('/api/admin/users'),
 

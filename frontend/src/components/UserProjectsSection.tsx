@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import { ProjectConfigOptions, ProjectDeletionRequest, ProjectSummaryDto } from '../types/auth';
 import { UsaModule1View } from './UsaModule1View';
 import { EuModule1View } from './EuModule1View';
+import { JpModule1View } from './JpModule1View';
 
 const EU_PROCEDURE_TYPES = [
   'Centralised Procedure (CP)',
@@ -467,6 +468,14 @@ export function UserProjectsSection() {
     if (activeM1Project.regionCode === 'EU_EMA') {
       return (
         <EuModule1View
+          project={activeM1Project}
+          onBack={() => setActiveM1Project(null)}
+        />
+      );
+    }
+    if (activeM1Project.regionCode === 'JP_PMDA') {
+      return (
+        <JpModule1View
           project={activeM1Project}
           onBack={() => setActiveM1Project(null)}
         />
@@ -1403,7 +1412,7 @@ export function UserProjectsSection() {
                       </td>
                       <td style={{ padding: '10px 12px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'inline-flex', gap: '6px' }}>
-                          {(p.regionCode === 'US_FDA' || p.regionCode === 'EU_EMA') && (
+                          {(p.regionCode === 'US_FDA' || p.regionCode === 'EU_EMA' || p.regionCode === 'JP_PMDA') && (
                             <button
                               type="button"
                               onClick={() => setActiveM1Project(p)}

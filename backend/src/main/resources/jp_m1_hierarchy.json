@@ -1,0 +1,210 @@
+[
+  {
+    "ectdElementId": "m1-jp",
+    "sectionNumber": "M1",
+    "displayLabel": "Module 1 – Japan (PMDA)",
+    "parentElementId": null,
+    "leavesType": "NO",
+    "sortOrder": 10
+  },
+  {
+    "ectdElementId": "m1-0-cover",
+    "sectionNumber": "1.0",
+    "displayLabel": "Cover Letter",
+    "parentElementId": "m1-jp",
+    "leavesType": "YES",
+    "sortOrder": 20
+  },
+  {
+    "ectdElementId": "m1-1-toc",
+    "sectionNumber": "1.1",
+    "displayLabel": "Table of Contents",
+    "parentElementId": "m1-jp",
+    "leavesType": "NO",
+    "sortOrder": 30
+  },
+  {
+    "ectdElementId": "m1-1-1-overall-toc",
+    "sectionNumber": "1.1.1",
+    "displayLabel": "Overall Table of Contents",
+    "parentElementId": "m1-1-toc",
+    "leavesType": "YES",
+    "sortOrder": 40
+  },
+  {
+    "ectdElementId": "m1-1-2-outline-table",
+    "sectionNumber": "1.1.2",
+    "displayLabel": "Outline Table",
+    "parentElementId": "m1-1-toc",
+    "leavesType": "YES",
+    "sortOrder": 50
+  },
+  {
+    "ectdElementId": "m1-2-form",
+    "sectionNumber": "1.2",
+    "displayLabel": "Application Form",
+    "parentElementId": "m1-jp",
+    "leavesType": "YES",
+    "sortOrder": 60
+  },
+  {
+    "ectdElementId": "m1-3-certificates",
+    "sectionNumber": "1.3",
+    "displayLabel": "Certificates",
+    "parentElementId": "m1-jp",
+    "leavesType": "YES",
+    "sortOrder": 70
+  },
+  {
+    "ectdElementId": "m1-4-patent",
+    "sectionNumber": "1.4",
+    "displayLabel": "Patent Information",
+    "parentElementId": "m1-jp",
+    "leavesType": "YES",
+    "sortOrder": 80
+  },
+  {
+    "ectdElementId": "m1-5-origin-discovery-development",
+    "sectionNumber": "1.5",
+    "displayLabel": "Origin, Discovery and Development",
+    "parentElementId": "m1-jp",
+    "leavesType": "YES",
+    "sortOrder": 90
+  },
+  {
+    "ectdElementId": "m1-6-foreign-use",
+    "sectionNumber": "1.6",
+    "displayLabel": "Status of Foreign Use",
+    "parentElementId": "m1-jp",
+    "leavesType": "YES",
+    "sortOrder": 100
+  },
+  {
+    "ectdElementId": "m1-7-related-products",
+    "sectionNumber": "1.7",
+    "displayLabel": "Related Products",
+    "parentElementId": "m1-jp",
+    "leavesType": "YES",
+    "sortOrder": 110
+  },
+  {
+    "ectdElementId": "m1-8-package-insert",
+    "sectionNumber": "1.8",
+    "displayLabel": "Package Insert",
+    "parentElementId": "m1-jp",
+    "leavesType": "YES",
+    "sortOrder": 120
+  },
+  {
+    "ectdElementId": "m1-9-non-proprietary-name",
+    "sectionNumber": "1.9",
+    "displayLabel": "Non-proprietary Name",
+    "parentElementId": "m1-jp",
+    "leavesType": "YES",
+    "sortOrder": 130
+  },
+  {
+    "ectdElementId": "m1-10-poisons-deleterious",
+    "sectionNumber": "1.10",
+    "displayLabel": "Poisons and Deleterious Substances",
+    "parentElementId": "m1-jp",
+    "leavesType": "YES",
+    "sortOrder": 140
+  },
+  {
+    "ectdElementId": "m1-11-rmp",
+    "sectionNumber": "1.11",
+    "displayLabel": "Risk Management Plan (RMP)",
+    "parentElementId": "m1-jp",
+    "leavesType": "YES",
+    "sortOrder": 150
+  },
+  {
+    "ectdElementId": "m1-12-attached-data-list",
+    "sectionNumber": "1.12",
+    "displayLabel": "Attached Data List",
+    "parentElementId": "m1-jp",
+    "leavesType": "YES",
+    "sortOrder": 160
+  },
+  {
+    "ectdElementId": "m1-13-other",
+    "sectionNumber": "1.13",
+    "displayLabel": "Other",
+    "parentElementId": "m1-jp",
+    "leavesType": "NO",
+    "sortOrder": 170
+  },
+  {
+    "ectdElementId": "m1-13-1-approved-product",
+    "sectionNumber": "1.13.1",
+    "displayLabel": "Approved Product",
+    "parentElementId": "m1-13-other",
+    "leavesType": "YES",
+    "sortOrder": 180
+  },
+  {
+    "ectdElementId": "m1-13-2-consultation",
+    "sectionNumber": "1.13.2",
+    "displayLabel": "Consultation",
+    "parentElementId": "m1-13-other",
+    "leavesType": "YES",
+    "sortOrder": 190
+  },
+  {
+    "ectdElementId": "m1-13-3-inquiries-responses",
+    "sectionNumber": "1.13.3",
+    "displayLabel": "Inquiries and Responses",
+    "parentElementId": "m1-13-other",
+    "leavesType": "YES",
+    "sortOrder": 200
+  },
+  {
+    "ectdElementId": "m1-13-4-1-pmda",
+    "sectionNumber": "1.13.4.1",
+    "displayLabel": "PMDA",
+    "parentElementId": "m1-13-other",
+    "leavesType": "NO",
+    "sortOrder": 210
+  },
+  {
+    "ectdElementId": "m1-13-4-1-1-manufacturing-parameters",
+    "sectionNumber": "1.13.4.1.1",
+    "displayLabel": "Manufacturing Parameters",
+    "parentElementId": "m1-13-4-1-pmda",
+    "leavesType": "YES",
+    "sortOrder": 220
+  },
+  {
+    "ectdElementId": "m1-13-4-1-2-novel-excipient",
+    "sectionNumber": "1.13.4.1.2",
+    "displayLabel": "Novel Excipient",
+    "parentElementId": "m1-13-4-1-pmda",
+    "leavesType": "YES",
+    "sortOrder": 230
+  },
+  {
+    "ectdElementId": "m1-13-4-1-3-other-pmda",
+    "sectionNumber": "1.13.4.1.3",
+    "displayLabel": "Other PMDA",
+    "parentElementId": "m1-13-4-1-pmda",
+    "leavesType": "YES",
+    "sortOrder": 240
+  },
+  {
+    "ectdElementId": "m1-13-4-2-mhlw",
+    "sectionNumber": "1.13.4.2",
+    "displayLabel": "MHLW",
+    "parentElementId": "m1-13-other",
+    "leavesType": "YES",
+    "sortOrder": 250
+  },
+  {
+    "ectdElementId": "jp-other",
+    "sectionNumber": "JP-Other",
+    "displayLabel": "Japan Regional Other Documents",
+    "parentElementId": "m1-jp",
+    "leavesType": "YES",
+    "sortOrder": 260
+  }
+]

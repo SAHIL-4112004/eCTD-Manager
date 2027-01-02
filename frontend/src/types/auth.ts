@@ -490,3 +490,49 @@ export interface EuEnvelopePayload {
   relatedSequence: string;
   submissionDescription?: string;
 }
+
+export interface JpM1DocumentDto {
+  documentId: string;
+  ectdElementId: string;
+  originalFilename: string;
+  storedFilename: string;
+  mimeType: string;
+  fileSize: number;
+  googleDriveFileId: string;
+  googleDriveFolderId: string;
+  uploadedByName: string;
+  uploadedAt: string;
+  documentVersion: number;
+  isCurrentVersion: boolean;
+  previousVersionId: string | null;
+  documentStatus: M1DocumentStatus;
+  sequenceNumber: string | null;
+}
+
+export interface JpM1ElementNodeDto {
+  ectdElementId: string;
+  sectionNumber: string;
+  displayLabel: string;
+  parentElementId: string | null;
+  leavesType: M1LeavesType;
+  sortOrder: number;
+  allowedFormats: string;
+  status: M1DocumentStatus;
+  documentCount: number;
+  documents: JpM1DocumentDto[];
+}
+
+export interface JpM1TreeResponse {
+  projectId: string;
+  projectCode: string;
+  projectName: string;
+  templateName: string;
+  ectdVersion: string;
+  specificationLabel: string;
+  sequenceNumber: string;
+  googleDriveConfigured: boolean;
+  totalLeaves: number;
+  completedLeaves: number;
+  outstandingLeaves: number;
+  elements: JpM1ElementNodeDto[];
+}
