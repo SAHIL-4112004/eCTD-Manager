@@ -1,30 +1,20 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  ChevronDown,
-  ChevronRight,
-  Download,
-  Eye,
-  FileCode2,
-  FileUp,
-  History,
-  Plus,
-  RefreshCw,
-  Search,
-  Trash2,
-  Upload,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, FileCode2, Plus, X } from 'lucide-react';
 import { api } from '../api/client';
 import {
   EuEnvelope,
   EuM1DocumentDto,
   EuM1ElementNodeDto,
   EuM1TreeResponse,
-  M1DocumentStatus,
   ProjectSummaryDto,
 } from '../types/auth';
+import {
+  formatWorkspaceBytes,
+  ModuleWorkspaceLayout,
+  WorkspaceDocumentRow,
+  WorkspacePreviewState,
+  WorkspaceTreeNode,
+} from './ModuleWorkspaceLayout';
 
 interface EuModule1ViewProps {
   project: ProjectSummaryDto;
@@ -69,32 +59,19 @@ const EU_COUNTRIES = [
 ];
 
 const EU_LANGUAGES = [
-  { code: 'en', label: 'en — English' },
-  { code: 'bg', label: 'bg — Bulgarian' },
-  { code: 'cs', label: 'cs — Czech' },
-  { code: 'da', label: 'da — Danish' },
-  { code: 'de', label: 'de — German' },
-  { code: 'el', label: 'el — Greek' },
-  { code: 'es', label: 'es — Spanish' },
-  { code: 'et', label: 'et — Estonian' },
-  { code: 'fi', label: 'fi — Finnish' },
-  { code: 'fr', label: 'fr — French' },
-  { code: 'ga', label: 'ga — Irish' },
-  { code: 'hr', label: 'hr — Croatian' },
-  { code: 'hu', label: 'hu — Hungarian' },
-  { code: 'is', label: 'is — Icelandic' },
-  { code: 'it', label: 'it — Italian' },
-  { code: 'lt', label: 'lt — Lithuanian' },
-  { code: 'lv', label: 'lv — Latvian' },
-  { code: 'mt', label: 'mt — Maltese' },
-  { code: 'nl', label: 'nl — Dutch' },
-  { code: 'no', label: 'no — Norwegian' },
-  { code: 'pl', label: 'pl — Polish' },
-  { code: 'pt', label: 'pt — Portuguese' },
-  { code: 'ro', label: 'ro — Romanian' },
-  { code: 'sk', label: 'sk — Slovakian' },
-  { code: 'sl', label: 'sl — Slovenian' },
-  { code: 'sv', label: 'sv — Swedish' },
+  { code: 'en', label: 'en — English' }, { code: 'bg', label: 'bg — Bulgarian' },
+  { code: 'cs', label: 'cs — Czech' }, { code: 'da', label: 'da — Danish' },
+  { code: 'de', label: 'de — German' }, { code: 'el', label: 'el — Greek' },
+  { code: 'es', label: 'es — Spanish' }, { code: 'et', label: 'et — Estonian' },
+  { code: 'fi', label: 'fi — Finnish' }, { code: 'fr', label: 'fr — French' },
+  { code: 'ga', label: 'ga — Irish' }, { code: 'hr', label: 'hr — Croatian' },
+  { code: 'hu', label: 'hu — Hungarian' }, { code: 'is', label: 'is — Icelandic' },
+  { code: 'it', label: 'it — Italian' }, { code: 'lt', label: 'lt — Lithuanian' },
+  { code: 'lv', label: 'lv — Latvian' }, { code: 'mt', label: 'mt — Maltese' },
+  { code: 'nl', label: 'nl — Dutch' }, { code: 'no', label: 'no — Norwegian' },
+  { code: 'pl', label: 'pl — Polish' }, { code: 'pt', label: 'pt — Portuguese' },
+  { code: 'ro', label: 'ro — Romanian' }, { code: 'sk', label: 'sk — Slovakian' },
+  { code: 'sl', label: 'sl — Slovenian' }, { code: 'sv', label: 'sv — Swedish' },
 ];
 
 const EU_PIDOC_TYPES = [
@@ -118,14 +95,13 @@ const EU_AGENCIES = [
 
 const EU_SUBMISSION_TYPES = [
   'maa', 'var-type1a', 'var-type1ain', 'var-type1b', 'var-type2', 'var-nat',
-  'extension', 'rup', 'psur', 'psusa', 'rmp', 'renewal',
-  'pam-sob', 'pam-anx', 'pam-mea', 'pam-leg', 'pam-sda', 'pam-capa',
-  'pam-p45', 'pam-p46', 'pam-paes', 'pam-rec', 'pass107n', 'pass107q',
-  'asmf', 'pmf', 'referral-20', 'referral-294', 'referral-29p', 'referral-30',
-  'referral-31', 'referral-35', 'referral-5-3', 'referral-107i', 'referral-16c1c',
-  'referral-16c4', 'annual-reassessment', 'usr', 'clin-data-pub-rp',
-  'clin-data-pub-fv', 'paed-7-8-30', 'paed-29', 'paed-45', 'paed-46',
-  'article-58', 'notification-61-3', 'transfer-ma', 'lifting-suspension',
+  'extension', 'rup', 'psur', 'psusa', 'rmp', 'renewal', 'pam-sob', 'pam-anx',
+  'pam-mea', 'pam-leg', 'pam-sda', 'pam-capa', 'pam-p45', 'pam-p46', 'pam-paes',
+  'pam-rec', 'pass107n', 'pass107q', 'asmf', 'pmf', 'referral-20', 'referral-294',
+  'referral-29p', 'referral-30', 'referral-31', 'referral-35', 'referral-5-3',
+  'referral-107i', 'referral-16c1c', 'referral-16c4', 'annual-reassessment', 'usr',
+  'clin-data-pub-rp', 'clin-data-pub-fv', 'paed-7-8-30', 'paed-29', 'paed-45',
+  'paed-46', 'article-58', 'notification-61-3', 'transfer-ma', 'lifting-suspension',
   'withdrawal', 'cep', 'article-18', 'none',
 ];
 
@@ -134,20 +110,6 @@ const EU_SUBMISSION_UNIT_TYPES = [
   'closing', 'consolidating', 'corrigendum', 'reformat', 're-examination',
 ];
 
-const STATUS_BADGE: Record<M1DocumentStatus, { bg: string; color: string; label: string }> = {
-  NOT_STARTED: { bg: '#f1f5f9', color: '#475569', label: 'Not Started' },
-  UPLOADED: { bg: '#dcfce7', color: '#166534', label: 'Uploaded' },
-  UPDATED: { bg: '#dbeafe', color: '#1e40af', label: 'Updated' },
-  VALIDATION_REQUIRED: { bg: '#fef3c7', color: '#92400e', label: 'Validation Required' },
-  VALIDATED: { bg: '#d1fae5', color: '#065f46', label: 'Validated' },
-};
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
 export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
   const [tree, setTree] = useState<EuM1TreeResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -155,21 +117,17 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
   const [successMsg, setSuccessMsg] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set(['m1-3-pi', 'm1-4-expert']));
-  const [openLeafIds, setOpenLeafIds] = useState<Set<string>>(new Set(['m1-0-cover']));
-  const [dragOverLeafId, setDragOverLeafId] = useState<string | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>('m1-0-cover');
+  const [uploading, setUploading] = useState(false);
 
-  // Per-leaf upload metadata
   const [leafMeta, setLeafMeta] = useState<Record<string, { countryCode: string; languageCode: string; pidocType: string; leafTitle: string }>>({});
-
   const multiFileInputRef = useRef<HTMLInputElement | null>(null);
-  const [pendingUploadElement, setPendingUploadElement] = useState<EuM1ElementNodeDto | null>(null);
-
   const replaceFileInputRef = useRef<HTMLInputElement | null>(null);
   const [pendingReplaceDocId, setPendingReplaceDocId] = useState<string | null>(null);
 
+  const [preview, setPreview] = useState<WorkspacePreviewState | null>(null);
   const [versionsModal, setVersionsModal] = useState<{ filename: string; versions: EuM1DocumentDto[] } | null>(null);
 
-  // EU Envelope modal state
   const [showEnvelopeModal, setShowEnvelopeModal] = useState(false);
   const [envCountry, setEnvCountry] = useState('ema');
   const [envAgency, setEnvAgency] = useState('EU-EMA');
@@ -177,13 +135,13 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
   const [envSubmissionType, setEnvSubmissionType] = useState('maa');
   const [envSubmissionMode, setEnvSubmissionMode] = useState('');
   const [envSubmissionNumber, setEnvSubmissionNumber] = useState('');
-  const [envTracking, setEnvTracking] = useState('');
+  const [envTracking, setEnvTracking] = useState(project.euProcedureNumber || '');
   const [envUnitType, setEnvUnitType] = useState('initial');
-  const [envApplicant, setEnvApplicant] = useState('');
-  const [envInventedName, setEnvInventedName] = useState('');
-  const [envInn, setEnvInn] = useState('');
-  const [envSequence, setEnvSequence] = useState('0000');
-  const [envRelatedSeq, setEnvRelatedSeq] = useState('0000');
+  const [envApplicant, setEnvApplicant] = useState(project.euMah || '');
+  const [envInventedName, setEnvInventedName] = useState(project.euProductName || '');
+  const [envInn, setEnvInn] = useState(project.euInn || '');
+  const [envSequence, setEnvSequence] = useState(project.euSequenceNumber || '0000');
+  const [envRelatedSeq, setEnvRelatedSeq] = useState(project.euRelatedSequence || '0000');
   const [envDescription, setEnvDescription] = useState('');
   const [savingEnv, setSavingEnv] = useState(false);
 
@@ -202,52 +160,42 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
 
   useEffect(() => {
     loadTree();
+    return () => {
+      if (preview?.blobUrl) URL.revokeObjectURL(preview.blobUrl);
+    };
   }, [project.id]);
 
-  const { childrenMap, statsMap } = useMemo(() => {
+  const { workspaceNodes, elementByKey, childrenMap } = useMemo(() => {
+    const nodes: WorkspaceTreeNode[] = [];
+    const byKey = new Map<string, EuM1ElementNodeDto>();
     const cMap = new Map<string, EuM1ElementNodeDto[]>();
-    const sMap = new Map<string, { total: number; completed: number }>();
-    if (!tree) return { childrenMap: cMap, statsMap: sMap };
+    if (!tree) return { workspaceNodes: nodes, elementByKey: byKey, childrenMap: cMap };
 
     for (const el of tree.elements) {
-      const parent = el.parentKey || '__ROOT__';
-      const arr = cMap.get(parent) || [];
+      byKey.set(el.elementKey, el);
+      nodes.push({
+        id: el.elementKey,
+        sectionLabel: el.sectionNumber,
+        title: el.displayLabel,
+        parentId: el.parentKey,
+        leavesType: el.leavesType,
+        status: el.status,
+        documentCount: el.documentCount,
+        mandatory: el.mandatory,
+        subtitle: `m1/eu/${el.folderPath}${el.filePattern ? ` · ${el.filePattern}` : ''}`,
+      });
+      const p = el.parentKey || '__ROOT__';
+      const arr = cMap.get(p) || [];
       arr.push(el);
-      cMap.set(parent, arr);
+      cMap.set(p, arr);
     }
-
-    const computeStats = (elementKey: string): { total: number; completed: number } => {
-      if (sMap.has(elementKey)) return sMap.get(elementKey)!;
-      const children = cMap.get(elementKey) || [];
-      let total = 0;
-      let completed = 0;
-      for (const ch of children) {
-        if (ch.leavesType === 'NO') {
-          const sub = computeStats(ch.elementKey);
-          total += sub.total;
-          completed += sub.completed;
-        } else {
-          total += 1;
-          if (ch.documentCount > 0) completed += 1;
-        }
-      }
-      const res = { total, completed };
-      sMap.set(elementKey, res);
-      return res;
-    };
-
-    for (const el of tree.elements) {
-      if (el.leavesType === 'NO') computeStats(el.elementKey);
-    }
-    return { childrenMap: cMap, statsMap: sMap };
+    return { workspaceNodes: nodes, elementByKey: byKey, childrenMap: cMap };
   }, [tree]);
 
-  const visibleIds = useMemo(() => {
+  const visibleNodeIds = useMemo(() => {
     if (!tree) return new Set<string>();
     const q = searchQuery.trim().toLowerCase();
     if (!q) return new Set(tree.elements.map((e) => e.elementKey));
-
-    const byKey = new Map(tree.elements.map((e) => [e.elementKey, e]));
     const matched = new Set<string>();
     for (const el of tree.elements) {
       if (
@@ -259,12 +207,38 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
         let curr: EuM1ElementNodeDto | undefined = el;
         while (curr) {
           matched.add(curr.elementKey);
-          curr = curr.parentKey ? byKey.get(curr.parentKey) : undefined;
+          curr = curr.parentKey ? elementByKey.get(curr.parentKey) : undefined;
         }
       }
     }
     return matched;
-  }, [tree, searchQuery]);
+  }, [tree, searchQuery, elementByKey]);
+
+  const selectedElement = selectedKey ? elementByKey.get(selectedKey) || null : null;
+  const selectedWorkspaceNode = workspaceNodes.find((n) => n.id === selectedKey) || null;
+
+  const documents: WorkspaceDocumentRow[] = useMemo(() => {
+    if (!selectedElement) return [];
+    return selectedElement.documents.map((d) => {
+      const badges: string[] = [];
+      if (d.countryCode) badges.push(`CC: ${d.countryCode}`);
+      if (d.languageCode) badges.push(`LL: ${d.languageCode}`);
+      if (d.pidocType) badges.push(`Type: ${d.pidocType}`);
+      if (d.checksum) badges.push(`MD5: ${d.checksum.slice(0, 10)}…`);
+      return {
+        documentId: d.documentId,
+        name: d.storedFilename,
+        storedFilename: d.storedFilename,
+        mimeType: d.mimeType,
+        fileSize: d.fileSize,
+        uploadedByName: d.uploadedByName,
+        uploadedAt: d.uploadedAt,
+        version: d.documentVersion,
+        reviewStatus: d.documentStatus,
+        extraBadges: badges,
+      };
+    });
+  }, [selectedElement]);
 
   const getMeta = (el: EuM1ElementNodeDto) => {
     const existing = leafMeta[el.elementKey];
@@ -290,14 +264,14 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
     }));
   };
 
-  const handleUploadFiles = async (el: EuM1ElementNodeDto, files: FileList | File[]) => {
-    const list = Array.from(files);
-    if (list.length === 0) return;
+  const handleUploadFiles = async (el: EuM1ElementNodeDto, files: File[]) => {
+    if (files.length === 0) return;
     const meta = getMeta(el);
     try {
+      setUploading(true);
       setError('');
       setSuccessMsg('');
-      const uploaded = await api.uploadEuM1Files(project.id, el.elementKey, list, {
+      const uploaded = await api.uploadEuM1Files(project.id, el.elementKey, files, {
         countryCode: el.countryRequired ? meta.countryCode : undefined,
         languageCode: el.languageRequired ? meta.languageCode : undefined,
         pidocType: el.pidocRequired ? meta.pidocType : undefined,
@@ -305,65 +279,66 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
         sequenceNumber: tree?.defaultSequence || '0000',
       });
       setSuccessMsg(`Uploaded ${uploaded.length} file(s) to ${el.sectionNumber} ${el.displayLabel}.`);
-      setOpenLeafIds((prev) => new Set(prev).add(el.elementKey));
       await loadTree();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'EU upload failed');
+    } finally {
+      setUploading(false);
     }
   };
 
-  const handleReplaceFile = async (documentId: string, file: File) => {
+  const handlePreviewDoc = async (doc: WorkspaceDocumentRow) => {
     try {
       setError('');
-      setSuccessMsg('');
-      const updated = await api.replaceEuM1Document(project.id, documentId, file);
-      setSuccessMsg(`Replaced with v${updated.documentVersion}: ${updated.storedFilename}`);
-      await loadTree();
+      if (preview?.blobUrl) URL.revokeObjectURL(preview.blobUrl);
+      const blob = await api.downloadEuM1DocumentBlob(project.id, doc.documentId, true);
+      const blobUrl = URL.createObjectURL(blob);
+      const isXml = doc.mimeType.includes('xml') || doc.name.toLowerCase().endsWith('.xml');
+      const xmlText = isXml ? await blob.text() : undefined;
+      setPreview({ doc, blobUrl, xmlText });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to replace document');
+      setError(err instanceof Error ? err.message : 'Failed to load preview');
     }
   };
 
-  const handlePreviewOrDownload = async (doc: EuM1DocumentDto, inline: boolean) => {
+  const handleDownloadDoc = async (doc: WorkspaceDocumentRow) => {
     try {
-      setError('');
-      const blob = await api.downloadEuM1DocumentBlob(project.id, doc.documentId, inline);
+      const blob = await api.downloadEuM1DocumentBlob(project.id, doc.documentId, false);
       const url = URL.createObjectURL(blob);
-      if (inline) {
-        window.open(url, '_blank', 'noopener,noreferrer');
-      } else {
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = doc.storedFilename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      }
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = doc.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to retrieve document');
+      setError(err instanceof Error ? err.message : 'Failed to download document');
     }
   };
 
-  const handleDeleteDoc = async (doc: EuM1DocumentDto) => {
-    if (!window.confirm(`Delete "${doc.storedFilename}" from EU Module 1?`)) return;
+  const handleViewVersions = async (doc: WorkspaceDocumentRow) => {
+    try {
+      const versions = await api.getEuM1DocumentVersions(project.id, doc.documentId);
+      setVersionsModal({ filename: doc.name, versions });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load version history');
+    }
+  };
+
+  const handleDeleteDoc = async (doc: WorkspaceDocumentRow) => {
+    if (!confirm(`Delete "${doc.name}" from EU Module 1?`)) return;
     try {
       setError('');
-      setSuccessMsg('');
       await api.deleteEuM1Document(project.id, doc.documentId);
-      setSuccessMsg(`Deleted ${doc.storedFilename}.`);
+      if (preview?.doc.documentId === doc.documentId) {
+        URL.revokeObjectURL(preview.blobUrl);
+        setPreview(null);
+      }
+      setSuccessMsg(`Deleted ${doc.name}.`);
       await loadTree();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete document');
-    }
-  };
-
-  const handleViewVersions = async (doc: EuM1DocumentDto) => {
-    try {
-      const versions = await api.getEuM1DocumentVersions(project.id, doc.documentId);
-      setVersionsModal({ filename: doc.storedFilename, versions });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load version history');
     }
   };
 
@@ -389,7 +364,7 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
         submissionDescription: envDescription || undefined,
       });
       setShowEnvelopeModal(false);
-      setSuccessMsg(`Saved EU Envelope for country "${envCountry}" (sequence ${envSequence}).`);
+      setSuccessMsg(`Saved EU Envelope for "${envCountry}" (sequence ${envSequence}).`);
       await loadTree();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save EU envelope');
@@ -432,301 +407,88 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
     setShowEnvelopeModal(true);
   };
 
-  const renderNode = (node: EuM1ElementNodeDto, depth = 0) => {
-    if (!visibleIds.has(node.elementKey)) return null;
-    const isHeading = node.leavesType === 'NO';
-    const isExpanded = expandedIds.has(node.elementKey) || searchQuery.trim().length > 0;
-    const isLeafOpen = openLeafIds.has(node.elementKey);
-    const children = childrenMap.get(node.elementKey) || [];
-    const stats = statsMap.get(node.elementKey);
-    const badge = STATUS_BADGE[node.status];
-    const meta = getMeta(node);
-
-    return (
-      <div key={node.elementKey} style={{ marginLeft: `${depth * 18}px`, marginTop: '6px' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '8px',
-            padding: '10px 12px',
-            borderRadius: '8px',
-            border: '1px solid var(--border)',
-            background: isHeading ? 'var(--surface-muted)' : '#fff',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: 1, minWidth: '260px' }}>
-            {isHeading || children.length > 0 ? (
-              <button
-                type="button"
-                onClick={() =>
-                  setExpandedIds((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(node.elementKey)) next.delete(node.elementKey);
-                    else next.add(node.elementKey);
-                    return next;
-                  })
-                }
-                style={{ border: 'none', background: 'none', padding: 0, display: 'inline-flex', alignItems: 'center' }}
-              >
-                {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-              </button>
-            ) : (
-              <span style={{ width: '16px' }} />
-            )}
-
-            <span style={{ fontWeight: 700, fontSize: '13px', color: '#0f4c81' }}>{node.sectionNumber}</span>
-            <span style={{ fontWeight: isHeading ? 700 : 600, fontSize: '13px' }}>{node.displayLabel}</span>
-            <code style={{ fontSize: '11px', background: '#f1f5f9', padding: '2px 6px', borderRadius: '4px', color: '#334155' }}>
-              &lt;{node.xmlElementName}&gt;
-            </code>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>m1/eu/{node.folderPath}</span>
-
-            {node.mandatory && (
-              <span style={{ padding: '2px 7px', borderRadius: '999px', fontSize: '10px', fontWeight: 700, background: '#fee2e2', color: '#991b1b' }}>
-                MANDATORY
-              </span>
-            )}
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            {isHeading && stats ? (
-              <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>
-                {stats.completed} / {stats.total} completed
-              </span>
-            ) : (
-              <>
-                <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)' }}>
-                  Documents: {node.documentCount}
-                </span>
-                <span style={{ padding: '2px 8px', borderRadius: '999px', fontSize: '11px', fontWeight: 600, background: badge.bg, color: badge.color }}>
-                  {badge.label}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setOpenLeafIds((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(node.elementKey)) next.delete(node.elementKey);
-                      else next.add(node.elementKey);
-                      return next;
-                    })
-                  }
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    padding: '5px 10px',
-                    borderRadius: '6px',
-                    border: '1px solid var(--border)',
-                    background: isLeafOpen ? '#e0f2fe' : '#fff',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                  }}
-                >
-                  <FileUp size={13} /> {isLeafOpen ? 'Hide Files' : 'Upload / Manage'}
-                </button>
-              </>
-            )}
-          </div>
+  const banners = (
+    <>
+      {tree && !tree.googleDriveConfigured && (
+        <div style={{ padding: '8px 12px', background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', borderRadius: '8px', marginBottom: '8px', fontSize: '12px' }}>
+          Google Drive OAuth2 is not configured on the server; files are using local fallback storage.
         </div>
+      )}
+      {tree?.coverLetterMissing && (
+        <div style={{ padding: '8px 12px', background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', borderRadius: '8px', marginBottom: '8px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <AlertTriangle size={14} /> Section <strong>1.0 Cover letter (m1-0-cover)</strong> is mandatory in EU Module 1.
+        </div>
+      )}
+      {error && <div style={{ padding: '8px 12px', background: '#fef2f2', color: '#b91c1c', borderRadius: '8px', marginBottom: '8px', fontSize: '12px' }}>{error}</div>}
+      {successMsg && <div style={{ padding: '8px 12px', background: '#ecfdf5', color: '#065f46', borderRadius: '8px', marginBottom: '8px', fontSize: '12px' }}>{successMsg}</div>}
+    </>
+  );
 
-        {!isHeading && isLeafOpen && (
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragOverLeafId(node.elementKey);
-            }}
-            onDragLeave={() => setDragOverLeafId(null)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragOverLeafId(null);
-              if (e.dataTransfer.files.length > 0) handleUploadFiles(node, e.dataTransfer.files);
-            }}
-            style={{
-              marginTop: '6px',
-              marginLeft: '24px',
-              padding: '14px',
-              borderRadius: '8px',
-              border: dragOverLeafId === node.elementKey ? '2px dashed var(--primary)' : '1px dashed var(--border)',
-              background: '#fafafa',
-            }}
-          >
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '10px' }}>
-              Pattern: <code>{node.filePattern || 'lowercase.pdf'}</code> · {node.notes}
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', marginBottom: '12px' }}>
-              {node.countryRequired && (
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, marginBottom: '3px' }}>
-                    Country Folder (CC) *
-                  </label>
-                  <select
-                    value={meta.countryCode}
-                    onChange={(e) => updateMeta(node.elementKey, { countryCode: e.target.value })}
-                    style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '12px', background: '#fff' }}
-                  >
-                    {EU_COUNTRIES.map((c) => (
-                      <option key={c.code} value={c.code}>{c.label}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {node.languageRequired && (
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, marginBottom: '3px' }}>
-                    Language Folder (LL / xml:lang) *
-                  </label>
-                  <select
-                    value={meta.languageCode}
-                    onChange={(e) => updateMeta(node.elementKey, { languageCode: e.target.value })}
-                    style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '12px', background: '#fff' }}
-                  >
-                    {EU_LANGUAGES.map((l) => (
-                      <option key={l.code} value={l.code}>{l.label}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {node.pidocRequired && (
-                <div>
-                  <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, marginBottom: '3px' }}>
-                    PI Document Type (PIDOC) *
-                  </label>
-                  <select
-                    value={meta.pidocType}
-                    onChange={(e) => updateMeta(node.elementKey, { pidocType: e.target.value })}
-                    style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '12px', background: '#fff' }}
-                  >
-                    {EU_PIDOC_TYPES.map((p) => (
-                      <option key={p.code} value={p.code}>{p.label}</option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <div>
-                <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, marginBottom: '3px' }}>
-                  Leaf Title (optional)
-                </label>
-                <input
-                  type="text"
-                  value={meta.leafTitle}
-                  onChange={(e) => updateMeta(node.elementKey, { leafTitle: e.target.value })}
-                  placeholder={node.displayLabel}
-                  style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '12px', background: '#fff' }}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
-              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                Drag & drop PDF/XML files here, or click <strong>Upload Files</strong> (max 64 chars filename, lowercase enforced).
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setPendingUploadElement(node);
-                  multiFileInputRef.current?.click();
-                }}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '6px 12px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  background: 'var(--primary)',
-                  color: '#fff',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                }}
-              >
-                <Upload size={13} /> Upload Files
-              </button>
-            </div>
-
-            {node.documents.length > 0 && (
-              <div style={{ overflowX: 'auto', background: '#fff', border: '1px solid var(--border)', borderRadius: '6px' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
-                  <thead>
-                    <tr style={{ background: 'var(--surface-muted)', borderBottom: '1px solid var(--border)', textAlign: 'left' }}>
-                      <th style={{ padding: '7px 10px' }}>EU File Name</th>
-                      <th style={{ padding: '7px 10px' }}>CC / LL / Type</th>
-                      <th style={{ padding: '7px 10px' }}>MD5 Checksum</th>
-                      <th style={{ padding: '7px 10px' }}>Size</th>
-                      <th style={{ padding: '7px 10px' }}>Ver</th>
-                      <th style={{ padding: '7px 10px' }}>Uploaded</th>
-                      <th style={{ padding: '7px 10px', textAlign: 'right' }}>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {node.documents.map((doc) => (
-                      <tr key={doc.documentId} style={{ borderBottom: '1px solid var(--border)' }}>
-                        <td style={{ padding: '7px 10px', fontWeight: 600 }}>{doc.storedFilename}</td>
-                        <td style={{ padding: '7px 10px' }}>
-                          {doc.countryCode || '—'}
-                          {doc.languageCode ? ` / ${doc.languageCode}` : ''}
-                          {doc.pidocType ? ` / ${doc.pidocType}` : ''}
-                        </td>
-                        <td style={{ padding: '7px 10px', fontFamily: 'monospace', fontSize: '11px' }} title={doc.checksum || ''}>
-                          {doc.checksum ? `${doc.checksum.slice(0, 12)}…` : '—'}
-                        </td>
-                        <td style={{ padding: '7px 10px' }}>{formatBytes(doc.fileSize)}</td>
-                        <td style={{ padding: '7px 10px' }}>v{doc.documentVersion}</td>
-                        <td style={{ padding: '7px 10px', whiteSpace: 'nowrap' }}>
-                          {doc.uploadedAt ? new Date(doc.uploadedAt).toLocaleString() : '—'}
-                        </td>
-                        <td style={{ padding: '7px 10px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                          <div style={{ display: 'inline-flex', gap: '4px' }}>
-                            <button type="button" title="Preview" onClick={() => handlePreviewOrDownload(doc, true)} style={{ padding: '4px 7px', borderRadius: '4px', border: '1px solid var(--border)', background: '#fff' }}>
-                              <Eye size={12} />
-                            </button>
-                            <button type="button" title="Download" onClick={() => handlePreviewOrDownload(doc, false)} style={{ padding: '4px 7px', borderRadius: '4px', border: '1px solid var(--border)', background: '#fff' }}>
-                              <Download size={12} />
-                            </button>
-                            <button
-                              type="button"
-                              title="Replace (New Version)"
-                              onClick={() => {
-                                setPendingReplaceDocId(doc.documentId);
-                                replaceFileInputRef.current?.click();
-                              }}
-                              style={{ padding: '4px 7px', borderRadius: '4px', border: '1px solid var(--border)', background: '#fff' }}
-                            >
-                              <RefreshCw size={12} />
-                            </button>
-                            <button type="button" title="Version History" onClick={() => handleViewVersions(doc)} style={{ padding: '4px 7px', borderRadius: '4px', border: '1px solid var(--border)', background: '#fff' }}>
-                              <History size={12} />
-                            </button>
-                            <button type="button" title="Delete" onClick={() => handleDeleteDoc(doc)} style={{ padding: '4px 7px', borderRadius: '4px', border: '1px solid #fecaca', background: '#fef2f2', color: '#b91c1c' }}>
-                              <Trash2 size={12} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+  const leafExtraControls = selectedElement && selectedElement.leavesType !== 'NO' ? (() => {
+    const meta = getMeta(selectedElement);
+    return (
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', padding: '12px', borderRadius: '8px', border: '1px solid var(--border)', background: '#f8fafc' }}>
+        {selectedElement.countryRequired && (
+          <div>
+            <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, marginBottom: '3px' }}>Country Folder (CC) *</label>
+            <select value={meta.countryCode} onChange={(e) => updateMeta(selectedElement.elementKey, { countryCode: e.target.value })} style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '12px', background: '#fff' }}>
+              {EU_COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+            </select>
           </div>
         )}
-
-        {isExpanded && children.map((ch) => renderNode(ch, depth + 1))}
+        {selectedElement.languageRequired && (
+          <div>
+            <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, marginBottom: '3px' }}>Language Folder (LL) *</label>
+            <select value={meta.languageCode} onChange={(e) => updateMeta(selectedElement.elementKey, { languageCode: e.target.value })} style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '12px', background: '#fff' }}>
+              {EU_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+            </select>
+          </div>
+        )}
+        {selectedElement.pidocRequired && (
+          <div>
+            <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, marginBottom: '3px' }}>PI Document Type (PIDOC) *</label>
+            <select value={meta.pidocType} onChange={(e) => updateMeta(selectedElement.elementKey, { pidocType: e.target.value })} style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '12px', background: '#fff' }}>
+              {EU_PIDOC_TYPES.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}
+            </select>
+          </div>
+        )}
+        <div>
+          <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, marginBottom: '3px' }}>Leaf Title (optional)</label>
+          <input type="text" value={meta.leafTitle} onChange={(e) => updateMeta(selectedElement.elementKey, { leafTitle: e.target.value })} placeholder={selectedElement.displayLabel} style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '12px', background: '#fff' }} />
+        </div>
       </div>
     );
-  };
+  })() : null;
 
-  const rootNodes = childrenMap.get('__ROOT__') || [];
+  const containerSummary = selectedElement && selectedElement.leavesType === 'NO' ? (
+    <div style={{ border: '1px solid var(--border)', borderRadius: '8px', padding: '14px', background: '#f8fafc' }}>
+      <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: '10px' }}>
+        Subsections ({(childrenMap.get(selectedElement.elementKey) || []).length})
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '8px' }}>
+        {(childrenMap.get(selectedElement.elementKey) || []).map((ch) => (
+          <button
+            key={ch.elementKey}
+            type="button"
+            onClick={() => {
+              setExpandedIds((prev) => new Set(prev).add(selectedElement.elementKey));
+              setSelectedKey(ch.elementKey);
+              setPreview(null);
+            }}
+            style={{ textAlign: 'left', padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: '#fff', cursor: 'pointer' }}
+          >
+            <div style={{ fontSize: '12px', fontWeight: 600 }}>{ch.sectionNumber} {ch.displayLabel}</div>
+            <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'monospace', marginTop: '2px' }}>
+              {ch.elementKey} · {ch.documentCount} docs
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  ) : null;
 
   return (
-    <section style={{ background: '#fff', borderRadius: '12px', border: '1px solid var(--border)', padding: '24px' }}>
+    <>
       <input
         ref={multiFileInputRef}
         type="file"
@@ -734,8 +496,8 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
         accept=".pdf,.xml"
         style={{ display: 'none' }}
         onChange={(e) => {
-          if (pendingUploadElement && e.target.files) {
-            handleUploadFiles(pendingUploadElement, e.target.files);
+          if (selectedElement && e.target.files) {
+            handleUploadFiles(selectedElement, Array.from(e.target.files));
           }
           e.target.value = '';
         }}
@@ -745,121 +507,101 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
         type="file"
         accept=".pdf,.xml"
         style={{ display: 'none' }}
-        onChange={(e) => {
-          if (pendingReplaceDocId && e.target.files?.[0]) {
-            handleReplaceFile(pendingReplaceDocId, e.target.files[0]);
-          }
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
           e.target.value = '';
+          if (!file || !pendingReplaceDocId) return;
+          try {
+            setError('');
+            const updated = await api.replaceEuM1Document(project.id, pendingReplaceDocId, file);
+            setSuccessMsg(`Replaced with v${updated.documentVersion}: ${updated.storedFilename}`);
+            await loadTree();
+          } catch (err) {
+            setError(err instanceof Error ? err.message : 'Replace failed');
+          }
         }}
       />
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={onBack}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '7px 12px', borderRadius: '8px', border: '1px solid var(--border)', background: '#fff', fontSize: '13px', fontWeight: 600 }}
-          >
-            <ArrowLeft size={14} /> Back to Projects
-          </button>
-          <div>
-            <h1 style={{ fontSize: '19px', fontWeight: 700 }}>
-              Module 1 – European Union (EMA / NCAs): {project.projectName}
-            </h1>
-            <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-              {project.projectCode} · EU M1 v{tree?.specVersion || '3.1.1'} · eCTD v{tree?.ectdVersion || '3.2.2'} · DTD v{tree?.dtdVersion || '3.1'} · Sequence {tree?.defaultSequence || '0000'}
-            </p>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={() => setShowEnvelopeModal(true)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '8px', border: '1px solid var(--border)', background: '#fff', fontSize: '13px', fontWeight: 600 }}
-          >
-            <Plus size={14} /> EU Envelope ({tree?.envelopes.length || 0})
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadXml}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 14px', borderRadius: '8px', border: 'none', background: 'var(--primary)', color: '#fff', fontSize: '13px', fontWeight: 600 }}
-          >
-            <FileCode2 size={14} /> Download eu-regional.xml
-          </button>
-        </div>
-      </div>
-
-      {tree && !tree.googleDriveConfigured && (
-        <div style={{ padding: '10px 14px', background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', borderRadius: '8px', marginBottom: '12px', fontSize: '12px' }}>
-          Google Drive OAuth2 is not configured on the server; files are using local fallback storage.
-        </div>
-      )}
-
-      {tree?.coverLetterMissing && (
-        <div style={{ padding: '10px 14px', background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', borderRadius: '8px', marginBottom: '12px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <AlertTriangle size={15} /> Section <strong>1.0 Cover letter (m1-0-cover)</strong> is mandatory in EU Module 1. Other sections remain optional (do not upload placeholder documents for empty sections).
-        </div>
-      )}
-
-      {error && <div style={{ padding: '10px 14px', background: '#fef2f2', color: '#b91c1c', borderRadius: '8px', marginBottom: '12px', fontSize: '13px' }}>{error}</div>}
-      {successMsg && <div style={{ padding: '10px 14px', background: '#ecfdf5', color: '#065f46', borderRadius: '8px', marginBottom: '12px', fontSize: '13px' }}>{successMsg}</div>}
-
-      {/* EU Envelopes Summary */}
-      {tree && tree.envelopes.length > 0 && (
-        <div style={{ marginBottom: '16px', padding: '12px 14px', borderRadius: '8px', border: '1px solid var(--border)', background: '#f8fafc' }}>
-          <div style={{ fontSize: '12px', fontWeight: 700, marginBottom: '8px' }}>Configured EU Envelopes (&lt;eu-envelope&gt;)</div>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            {tree.envelopes.map((env) => (
-              <div key={env.id} style={{ padding: '8px 12px', borderRadius: '8px', background: '#fff', border: '1px solid var(--border)', fontSize: '12px' }}>
-                <div>
-                  <strong>{env.country.toUpperCase()}</strong> ({env.agencyCode}) · {env.procedureType} · Seq <code>{env.sequence}</code>
-                </div>
-                <div style={{ color: 'var(--text-muted)', fontSize: '11px' }}>
-                  {env.inventedName} · {env.submissionType} / {env.submissionUnitType} · {env.procedureTrackingNumber}
-                </div>
-                <div style={{ marginTop: '4px', display: 'flex', gap: '8px' }}>
-                  <button type="button" onClick={() => editEnvelope(env)} style={{ border: 'none', background: 'none', color: 'var(--primary)', fontSize: '11px', fontWeight: 600, padding: 0 }}>
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await api.deleteEuEnvelope(project.id, env.id);
-                      await loadTree();
-                    }}
-                    style={{ border: 'none', background: 'none', color: '#dc2626', fontSize: '11px', fontWeight: 600, padding: 0 }}
-                  >
-                    Remove
-                  </button>
-                </div>
+      <ModuleWorkspaceLayout
+        title={`Module 1 – European Union (EMA): ${project.projectName}`}
+        subtitle={`${project.projectCode} · EU M1 v${tree?.specVersion || '3.1.1'} · eCTD v${tree?.ectdVersion || '3.2.2'} · Seq ${tree?.defaultSequence || '0000'} · ${tree?.completedLeaves ?? 0}/${tree?.totalLeaves ?? 0} leaves`}
+        onBack={onBack}
+        headerActions={
+          <>
+            <button
+              type="button"
+              onClick={() => setShowEnvelopeModal(true)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 12px', borderRadius: '8px', border: '1px solid var(--border)', background: '#fff', fontSize: '12px', fontWeight: 600 }}
+            >
+              <Plus size={13} /> EU Envelope ({tree?.envelopes.length || 0})
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadXml}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '7px 12px', borderRadius: '8px', border: 'none', background: 'var(--primary)', color: '#fff', fontSize: '12px', fontWeight: 600 }}
+            >
+              <FileCode2 size={13} /> eu-regional.xml
+            </button>
+          </>
+        }
+        banners={
+          <>
+            {banners}
+            {tree && tree.envelopes.length > 0 && (
+              <div style={{ marginBottom: '8px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {tree.envelopes.map((env) => (
+                  <div key={env.id} style={{ padding: '5px 10px', borderRadius: '6px', background: '#f8fafc', border: '1px solid var(--border)', fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                    <span><strong>{env.country.toUpperCase()}</strong> ({env.agencyCode}) · {env.submissionType} · Seq {env.sequence}</span>
+                    <button type="button" onClick={() => editEnvelope(env)} style={{ border: 'none', background: 'none', color: '#0f4c81', fontWeight: 600, padding: 0, fontSize: '11px' }}>Edit</button>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
-        <div style={{ position: 'relative', flex: '1 1 280px', maxWidth: '420px' }}>
-          <Search size={14} style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-muted)' }} />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search EU section (e.g. 1.3.1, m1-0-cover, 12-form)..."
-            style={{ width: '100%', padding: '8px 10px 8px 32px', borderRadius: '8px', border: '1px solid var(--border)', fontSize: '13px' }}
-          />
-        </div>
-        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-          Completed Leaves: <strong>{tree?.completedLeaves ?? 0}</strong> / <strong>{tree?.totalLeaves ?? 0}</strong> · Section 1.1 TOC is provided by <code>eu-regional.xml</code>.
-        </div>
-      </div>
-
-      {loading ? (
-        <div style={{ padding: '28px', textAlign: 'center', color: 'var(--text-muted)' }}>Loading EU Module 1 hierarchy...</div>
-      ) : (
-        <div>{rootNodes.map((n) => renderNode(n, 0))}</div>
-      )}
+            )}
+          </>
+        }
+        loading={loading}
+        nodes={workspaceNodes}
+        selectedNodeId={selectedKey}
+        onSelectNode={(id) => {
+          setSelectedKey(id);
+          setPreview(null);
+        }}
+        expandedIds={expandedIds}
+        onToggleExpand={(id) =>
+          setExpandedIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+          })
+        }
+        onExpandAll={() => tree && setExpandedIds(new Set(tree.elements.filter((e) => e.leavesType === 'NO').map((e) => e.elementKey)))}
+        onCollapseAll={() => setExpandedIds(new Set())}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        visibleNodeIds={visibleNodeIds}
+        selectedNode={selectedWorkspaceNode}
+        canUploadSelected={Boolean(selectedElement && selectedElement.leavesType !== 'NO')}
+        uploadingText={uploading ? 'Uploading...' : null}
+        onTriggerUpload={() => multiFileInputRef.current?.click()}
+        leafExtraControls={leafExtraControls}
+        containerChildSummary={containerSummary}
+        documents={documents}
+        onPreviewDoc={handlePreviewDoc}
+        onDownloadDoc={handleDownloadDoc}
+        onReplaceDoc={(doc) => {
+          setPendingReplaceDocId(doc.documentId);
+          replaceFileInputRef.current?.click();
+        }}
+        onViewVersions={handleViewVersions}
+        onDeleteDoc={handleDeleteDoc}
+        onDropFiles={(files) => selectedElement && handleUploadFiles(selectedElement, files)}
+        preview={preview}
+        onClosePreview={() => {
+          if (preview?.blobUrl) URL.revokeObjectURL(preview.blobUrl);
+          setPreview(null);
+        }}
+      />
 
       {showEnvelopeModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', zIndex: 60 }}>
@@ -870,11 +612,9 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>Receiving Country (not common) *</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>Receiving Country *</label>
                 <select required value={envCountry} onChange={(e) => setEnvCountry(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '13px' }}>
-                  {EU_COUNTRIES.filter((c) => c.code !== 'common').map((c) => (
-                    <option key={c.code} value={c.code}>{c.label}</option>
-                  ))}
+                  {EU_COUNTRIES.filter((c) => c.code !== 'common').map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
                 </select>
               </div>
               <div>
@@ -905,7 +645,7 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
                 </select>
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>Submission Mode (optional)</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>Submission Mode</label>
                 <select value={envSubmissionMode} onChange={(e) => setEnvSubmissionMode(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '13px' }}>
                   <option value="">None</option>
                   <option value="single">single</option>
@@ -915,26 +655,22 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>Applicant *</label>
-                <input required value={envApplicant} onChange={(e) => setEnvApplicant(e.target.value)} placeholder="e.g. PharmaCompany Ltd." style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '13px' }} />
+                <input required value={envApplicant} onChange={(e) => setEnvApplicant(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '13px' }} />
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>Product Invented Name *</label>
-                <input required value={envInventedName} onChange={(e) => setEnvInventedName(e.target.value)} placeholder="e.g. WonderPill" style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '13px' }} />
+                <input required value={envInventedName} onChange={(e) => setEnvInventedName(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '13px' }} />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>INN (optional)</label>
-                <input value={envInn} onChange={(e) => setEnvInn(e.target.value)} placeholder="International non-proprietary name" style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '13px' }} />
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>INN</label>
+                <input value={envInn} onChange={(e) => setEnvInn(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '13px' }} />
               </div>
               <div>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>Procedure Tracking Number *</label>
-                <input required value={envTracking} onChange={(e) => setEnvTracking(e.target.value)} placeholder="e.g. EMEA/H/C/000123" style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '13px' }} />
+                <input required value={envTracking} onChange={(e) => setEnvTracking(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '13px' }} />
               </div>
               <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>High-Level Submission Number</label>
-                <input value={envSubmissionNumber} onChange={(e) => setEnvSubmissionNumber(e.target.value)} placeholder="Optional (worksharing/grouping)" style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '13px' }} />
-              </div>
-              <div>
-                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>Sequence Number (starts at 0000) *</label>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>Sequence *</label>
                 <input required pattern="\d{4}" value={envSequence} onChange={(e) => setEnvSequence(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '13px' }} />
               </div>
               <div>
@@ -943,7 +679,7 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
               </div>
               <div style={{ gridColumn: '1 / -1' }}>
                 <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>Submission Description</label>
-                <input value={envDescription} onChange={(e) => setEnvDescription(e.target.value)} placeholder="e.g. Original MAA Application" style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '13px' }} />
+                <input value={envDescription} onChange={(e) => setEnvDescription(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '13px' }} />
               </div>
             </div>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '16px' }}>
@@ -967,10 +703,14 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
               {versionsModal.versions.map((v) => (
                 <div key={v.documentId} style={{ padding: '10px', border: '1px solid var(--border)', borderRadius: '8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px' }}>
                   <div>
-                    <strong>v{v.documentVersion}</strong> · {v.storedFilename} ({formatBytes(v.fileSize)})
+                    <strong>v{v.documentVersion}</strong> · {v.storedFilename} ({formatWorkspaceBytes(v.fileSize)})
                     <div style={{ color: 'var(--text-muted)' }}>MD5: {v.checksum || '—'} · {v.uploadedAt ? new Date(v.uploadedAt).toLocaleString() : '—'}</div>
                   </div>
-                  <button type="button" onClick={() => handlePreviewOrDownload(v, false)} style={{ padding: '5px 10px', borderRadius: '6px', border: '1px solid var(--border)', background: '#fff', fontSize: '12px', fontWeight: 600 }}>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadDoc({ documentId: v.documentId, name: v.storedFilename, storedFilename: v.storedFilename, mimeType: v.mimeType, fileSize: v.fileSize, uploadedByName: v.uploadedByName, uploadedAt: v.uploadedAt, version: v.documentVersion, reviewStatus: v.documentStatus })}
+                    style={{ padding: '5px 10px', borderRadius: '6px', border: '1px solid var(--border)', background: '#fff', fontSize: '12px', fontWeight: 600 }}
+                  >
                     Download
                   </button>
                 </div>
@@ -979,6 +719,6 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
           </div>
         </div>
       )}
-    </section>
+    </>
   );
 }

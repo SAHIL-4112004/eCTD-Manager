@@ -228,6 +228,17 @@ export const api = {
     }
   },
 
+  fetchUsaM1DocumentBlob: async (projectId: string, documentId: string, inline = true): Promise<Blob> => {
+    const token = getStoredToken();
+    const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-usa/documents/${documentId}/download?inline=${inline}`), {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    if (!res.ok) {
+      throw new Error('Failed to retrieve document');
+    }
+    return res.blob();
+  },
+
   deleteUsaM1Document: (projectId: string, documentId: string) =>
     request<void>(`/api/user/projects/${projectId}/m1-usa/documents/${documentId}`, {
       method: 'DELETE',
