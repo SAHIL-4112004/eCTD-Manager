@@ -28,6 +28,11 @@ public class ActivityLog {
     private String description;
     private String relatedDocumentId;
     private String relatedSubmissionId;
+    private String projectId;
+    private String ectdElementId;
+    private String previousStatus;
+    private String updatedStatus;
+    private String remark;
     private ActivityResult result = ActivityResult.SUCCESS;
 
     @CreatedDate
@@ -119,5 +124,45 @@ public class ActivityLog {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String getProjectId() {
+        return projectId;
+    }
+
+    public void setProjectId(String projectId) {
+        this.projectId = projectId;
+    }
+
+    public String getEctdElementId() {
+        return ectdElementId;
+    }
+
+    public void setEctdElementId(String ectdElementId) {
+        this.ectdElementId = ectdElementId;
+    }
+
+    public String getPreviousStatus() {
+        return previousStatus;
+    }
+
+    public void setPreviousStatus(String previousStatus) {
+        this.previousStatus = previousStatus;
+    }
+
+    public String getUpdatedStatus() {
+        return updatedStatus;
+    }
+
+    public void setUpdatedStatus(String updatedStatus) {
+        this.updatedStatus = updatedStatus;
+    }
+
+    public String getRemark() {
+        return remark;
+    }
+
+    public void setRemark(String remark) {
+        this.remark = remark;
     }
 }

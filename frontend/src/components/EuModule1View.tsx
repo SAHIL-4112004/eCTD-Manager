@@ -11,6 +11,7 @@ import {
 import {
   formatWorkspaceBytes,
   ModuleWorkspaceLayout,
+  PendingWorkspaceCommit,
   WorkspaceDocumentRow,
   WorkspacePreviewState,
   WorkspaceTreeNode,
@@ -126,6 +127,7 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
   const [pendingReplaceDocId, setPendingReplaceDocId] = useState<string | null>(null);
 
   const [preview, setPreview] = useState<WorkspacePreviewState | null>(null);
+  const [pendingCommit, setPendingCommit] = useState<PendingWorkspaceCommit | null>(null);
   const [versionsModal, setVersionsModal] = useState<{ filename: string; versions: EuM1DocumentDto[] } | null>(null);
 
   const [showEnvelopeModal, setShowEnvelopeModal] = useState(false);
@@ -264,27 +266,40 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
     }));
   };
 
-  const handleUploadFiles = async (el: EuM1ElementNodeDto, files: File[]) => {
+  const stageUploadFiles = (el: EuM1ElementNodeDto, files: File[]) => {
     if (files.length === 0) return;
     const meta = getMeta(el);
-    try {
-      setUploading(true);
-      setError('');
-      setSuccessMsg('');
-      const uploaded = await api.uploadEuM1Files(project.id, el.elementKey, files, {
-        countryCode: el.countryRequired ? meta.countryCode : undefined,
-        languageCode: el.languageRequired ? meta.languageCode : undefined,
-        pidocType: el.pidocRequired ? meta.pidocType : undefined,
-        leafTitle: meta.leafTitle || undefined,
-        sequenceNumber: tree?.defaultSequence || '0000',
-      });
-      setSuccessMsg(`Uploaded ${uploaded.length} file(s) to ${el.sectionNumber} ${el.displayLabel}.`);
-      await loadTree();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'EU upload failed');
-    } finally {
-      setUploading(false);
-    }
+    setError('');
+    setSuccessMsg('');
+    setPendingCommit({
+      id: `upload-${el.elementKey}-${Date.now()}`,
+      type: 'UPLOAD',
+      title: `Stage Upload to ${el.sectionNumber} ${el.displayLabel}`,
+      summary: `${files.length} file(s): ${files.map((f) => f.name).join(', ')}`,
+      onCommit: async (remark) => {
+        try {
+          setUploading(true);
+          setError('');
+          setSuccessMsg('');
+          const uploaded = await api.uploadEuM1Files(project.id, el.elementKey, files, {
+            countryCode: el.countryRequired ? meta.countryCode : undefined,
+            languageCode: el.languageRequired ? meta.languageCode : undefined,
+            pidocType: el.pidocRequired ? meta.pidocType : undefined,
+            leafTitle: meta.leafTitle || undefined,
+            sequenceNumber: tree?.defaultSequence || '0000',
+            remark,
+          });
+          setPendingCommit(null);
+          setSuccessMsg(`Uploaded ${uploaded.length} file(s) to ${el.sectionNumber} ${el.displayLabel} — Remark: "${remark}"`);
+          await loadTree();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'EU upload failed');
+          throw err;
+        } finally {
+          setUploading(false);
+        }
+      },
+    });
   };
 
   const handlePreviewDoc = async (doc: WorkspaceDocumentRow) => {
@@ -326,20 +341,59 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
     }
   };
 
-  const handleDeleteDoc = async (doc: WorkspaceDocumentRow) => {
-    if (!confirm(`Delete "${doc.name}" from EU Module 1?`)) return;
-    try {
-      setError('');
-      await api.deleteEuM1Document(project.id, doc.documentId);
-      if (preview?.doc.documentId === doc.documentId) {
-        URL.revokeObjectURL(preview.blobUrl);
-        setPreview(null);
-      }
-      setSuccessMsg(`Deleted ${doc.name}.`);
-      await loadTree();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete document');
-    }
+  const handleDeleteDoc = (doc: WorkspaceDocumentRow) => {
+    setError('');
+    setSuccessMsg('');
+    setPendingCommit({
+      id: `delete-${doc.documentId}-${Date.now()}`,
+      type: 'DELETE',
+      title: `Stage EU Document Deletion`,
+      summary: `Delete "${doc.name}" (v${doc.version}) from EU Module 1`,
+      isDestructive: true,
+      onCommit: async (remark) => {
+        try {
+          setError('');
+          setSuccessMsg('');
+          await api.deleteEuM1Document(project.id, doc.documentId, remark);
+          if (preview?.doc.documentId === doc.documentId) {
+            URL.revokeObjectURL(preview.blobUrl);
+            setPreview(null);
+          }
+          setPendingCommit(null);
+          setSuccessMsg(`Deleted ${doc.name} — Remark: "${remark}"`);
+          await loadTree();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Failed to delete document');
+          throw err;
+        }
+      },
+    });
+  };
+
+  const handleReviewDoc = (doc: WorkspaceDocumentRow) => {
+    setError('');
+    setSuccessMsg('');
+    setPendingCommit({
+      id: `review-${doc.documentId}-${Date.now()}`,
+      type: 'REVIEW',
+      title: `Review / Update Status`,
+      summary: `Document "${doc.name}" (v${doc.version}, current: ${doc.reviewStatus})`,
+      initialStatus: doc.reviewStatus,
+      onCommit: async (remark, reviewStatus) => {
+        const nextStatus = reviewStatus || doc.reviewStatus;
+        try {
+          setError('');
+          setSuccessMsg('');
+          const updated = await api.updateEuM1DocumentStatus(project.id, doc.documentId, nextStatus, remark);
+          setPendingCommit(null);
+          setSuccessMsg(`Updated "${updated.storedFilename}" status to ${updated.documentStatus} — Remark: "${remark}"`);
+          await loadTree();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Status update failed');
+          throw err;
+        }
+      },
+    });
   };
 
   const handleSaveEnvelope = async (e: FormEvent) => {
@@ -474,6 +528,7 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
               setExpandedIds((prev) => new Set(prev).add(selectedElement.elementKey));
               setSelectedKey(ch.elementKey);
               setPreview(null);
+              setPendingCommit(null);
             }}
             style={{ textAlign: 'left', padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: '#fff', cursor: 'pointer' }}
           >
@@ -497,7 +552,7 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
         style={{ display: 'none' }}
         onChange={(e) => {
           if (selectedElement && e.target.files) {
-            handleUploadFiles(selectedElement, Array.from(e.target.files));
+            stageUploadFiles(selectedElement, Array.from(e.target.files));
           }
           e.target.value = '';
         }}
@@ -507,18 +562,33 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
         type="file"
         accept=".pdf,.xml"
         style={{ display: 'none' }}
-        onChange={async (e) => {
+        onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = '';
           if (!file || !pendingReplaceDocId) return;
-          try {
-            setError('');
-            const updated = await api.replaceEuM1Document(project.id, pendingReplaceDocId, file);
-            setSuccessMsg(`Replaced with v${updated.documentVersion}: ${updated.storedFilename}`);
-            await loadTree();
-          } catch (err) {
-            setError(err instanceof Error ? err.message : 'Replace failed');
-          }
+          const targetDocId = pendingReplaceDocId;
+          const targetDoc = documents.find((d) => d.documentId === targetDocId);
+          setError('');
+          setSuccessMsg('');
+          setPendingCommit({
+            id: `replace-${targetDocId}-${Date.now()}`,
+            type: 'REPLACE',
+            title: `Stage EU Document Replacement`,
+            summary: `Replace "${targetDoc?.name || targetDocId}" with "${file.name}"`,
+            onCommit: async (remark) => {
+              try {
+                setError('');
+                setSuccessMsg('');
+                const updated = await api.replaceEuM1Document(project.id, targetDocId, file, remark);
+                setPendingCommit(null);
+                setSuccessMsg(`Replaced with v${updated.documentVersion}: ${updated.storedFilename} — Remark: "${remark}"`);
+                await loadTree();
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'Replace failed');
+                throw err;
+              }
+            },
+          });
         }}
       />
 
@@ -565,6 +635,7 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
         onSelectNode={(id) => {
           setSelectedKey(id);
           setPreview(null);
+          setPendingCommit(null);
         }}
         expandedIds={expandedIds}
         onToggleExpand={(id) =>
@@ -595,7 +666,10 @@ export function EuModule1View({ project, onBack }: EuModule1ViewProps) {
         }}
         onViewVersions={handleViewVersions}
         onDeleteDoc={handleDeleteDoc}
-        onDropFiles={(files) => selectedElement && handleUploadFiles(selectedElement, files)}
+        onReviewDoc={handleReviewDoc}
+        pendingCommit={pendingCommit}
+        onCancelCommit={() => setPendingCommit(null)}
+        onDropFiles={(files) => selectedElement && stageUploadFiles(selectedElement, files)}
         preview={preview}
         onClosePreview={() => {
           if (preview?.blobUrl) URL.revokeObjectURL(preview.blobUrl);

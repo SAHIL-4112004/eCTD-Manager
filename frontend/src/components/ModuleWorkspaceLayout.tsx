@@ -1,8 +1,10 @@
 import { ReactNode, useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ClipboardCheck,
   Download,
   ExternalLink,
   Eye,
@@ -53,6 +55,16 @@ export interface WorkspacePreviewState {
   xmlText?: string;
 }
 
+export interface PendingWorkspaceCommit {
+  id: string;
+  type: 'UPLOAD' | 'REPLACE' | 'DELETE' | 'REVIEW';
+  title: string;
+  summary: string;
+  isDestructive?: boolean;
+  initialStatus?: M1DocumentStatus;
+  onCommit: (remark: string, reviewStatus?: M1DocumentStatus) => Promise<void>;
+}
+
 interface ModuleWorkspaceLayoutProps {
   title: string;
   subtitle: string;
@@ -85,8 +97,11 @@ interface ModuleWorkspaceLayoutProps {
   onDownloadDoc: (doc: WorkspaceDocumentRow) => void;
   onReplaceDoc: (doc: WorkspaceDocumentRow) => void;
   onViewVersions: (doc: WorkspaceDocumentRow) => void;
+  onReviewDoc?: (doc: WorkspaceDocumentRow) => void;
   onDeleteDoc: (doc: WorkspaceDocumentRow) => void;
   onDropFiles?: (files: File[]) => void;
+  pendingCommit?: PendingWorkspaceCommit | null;
+  onCancelCommit?: () => void;
   preview: WorkspacePreviewState | null;
   onClosePreview: () => void;
 }
@@ -141,8 +156,11 @@ export function ModuleWorkspaceLayout({
   onDownloadDoc,
   onReplaceDoc,
   onViewVersions,
+  onReviewDoc,
   onDeleteDoc,
   onDropFiles,
+  pendingCommit,
+  onCancelCommit,
   preview,
   onClosePreview,
 }: ModuleWorkspaceLayoutProps) {
@@ -150,6 +168,40 @@ export function ModuleWorkspaceLayout({
   const [isMobile, setIsMobile] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [pdfZoom, setPdfZoom] = useState<number | 'page-width'>('page-width');
+  const [remark, setRemark] = useState('');
+  const [reviewStatus, setReviewStatus] = useState<M1DocumentStatus>('VALIDATION_REQUIRED');
+  const [deleteConfirmed, setDeleteConfirmed] = useState(false);
+  const [remarkError, setRemarkError] = useState('');
+  const [committing, setCommitting] = useState(false);
+
+  useEffect(() => {
+    setRemark('');
+    setDeleteConfirmed(false);
+    setRemarkError('');
+    setReviewStatus(pendingCommit?.initialStatus || 'VALIDATION_REQUIRED');
+  }, [pendingCommit?.id]);
+
+  const handleCommitSubmit = async () => {
+    const trimmed = remark.trim();
+    if (!trimmed) {
+      setRemarkError('Reason for Change / Remarks is required before committing.');
+      return;
+    }
+    if (pendingCommit?.isDestructive && !deleteConfirmed) {
+      setRemarkError('Please confirm permanent deletion before committing.');
+      return;
+    }
+    if (!pendingCommit) return;
+    setRemarkError('');
+    setCommitting(true);
+    try {
+      await pendingCommit.onCommit(trimmed, pendingCommit.type === 'REVIEW' ? reviewStatus : undefined);
+      setRemark('');
+      setDeleteConfirmed(false);
+    } finally {
+      setCommitting(false);
+    }
+  };
 
   useEffect(() => {
     const check = () => {
@@ -652,6 +704,137 @@ export function ModuleWorkspaceLayout({
                 <>
                   {leafExtraControls}
 
+                  {pendingCommit && (
+                    <div
+                      style={{
+                        border: pendingCommit.isDestructive ? '1px solid #fca5a5' : '1px solid #93c5fd',
+                        background: pendingCommit.isDestructive ? '#fef2f2' : '#eff6ff',
+                        borderRadius: '10px',
+                        padding: '14px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '10px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px' }}>
+                        <div>
+                          <div style={{ fontSize: '13px', fontWeight: 700, color: pendingCommit.isDestructive ? '#991b1b' : '#0f4c81' }}>
+                            {pendingCommit.title}
+                          </div>
+                          <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                            {pendingCommit.summary}
+                          </div>
+                        </div>
+                        {onCancelCommit && (
+                          <button
+                            type="button"
+                            onClick={onCancelCommit}
+                            style={{ border: 'none', background: 'none', color: 'var(--text-muted)', padding: '2px' }}
+                            title="Cancel pending change"
+                          >
+                            <X size={16} />
+                          </button>
+                        )}
+                      </div>
+
+                      {pendingCommit.type === 'REVIEW' && (
+                        <div>
+                          <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
+                            Target Review Status *
+                          </label>
+                          <select
+                            value={reviewStatus}
+                            onChange={(e) => setReviewStatus(e.target.value as M1DocumentStatus)}
+                            style={{ width: '100%', maxWidth: '320px', padding: '7px 9px', borderRadius: '6px', border: '1px solid var(--border)', fontSize: '12px', background: '#fff' }}
+                          >
+                            <option value="VALIDATION_REQUIRED">Submit for Review (Validation Required)</option>
+                            <option value="VALIDATED">Approve / Validated</option>
+                            <option value="UPDATED">Return for Update (Updated)</option>
+                          </select>
+                        </div>
+                      )}
+
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                          <label style={{ fontSize: '12px', fontWeight: 700 }}>
+                            Reason for Change / Remarks <span style={{ color: '#dc2626' }}>*</span>
+                          </label>
+                          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                            {remark.trim().length} / 500
+                          </span>
+                        </div>
+                        <textarea
+                          rows={3}
+                          maxLength={500}
+                          value={remark}
+                          onChange={(e) => {
+                            setRemark(e.target.value);
+                            if (remarkError && e.target.value.trim()) setRemarkError('');
+                          }}
+                          placeholder="Enter the regulatory reason or comment for this change (mandatory)..."
+                          style={{
+                            width: '100%',
+                            padding: '8px 10px',
+                            borderRadius: '8px',
+                            border: remarkError ? '1px solid #dc2626' : '1px solid var(--border)',
+                            fontSize: '13px',
+                            background: '#fff',
+                            fontFamily: 'inherit',
+                          }}
+                        />
+                        {remarkError && (
+                          <div style={{ fontSize: '12px', color: '#dc2626', marginTop: '4px', fontWeight: 600 }}>
+                            {remarkError}
+                          </div>
+                        )}
+                      </div>
+
+                      {pendingCommit.isDestructive && (
+                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#991b1b', fontWeight: 600, cursor: 'pointer' }}>
+                          <input
+                            type="checkbox"
+                            checked={deleteConfirmed}
+                            onChange={(e) => setDeleteConfirmed(e.target.checked)}
+                          />
+                          Confirm permanent deletion of this document (audit log will be preserved).
+                        </label>
+                      )}
+
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                        {onCancelCommit && (
+                          <button
+                            type="button"
+                            disabled={committing}
+                            onClick={onCancelCommit}
+                            style={{ padding: '7px 14px', borderRadius: '7px', border: '1px solid var(--border)', background: '#fff', fontSize: '12px', fontWeight: 600 }}
+                          >
+                            Cancel
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={committing || remark.trim().length === 0 || (pendingCommit.isDestructive && !deleteConfirmed)}
+                          onClick={handleCommitSubmit}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '7px 14px',
+                            borderRadius: '7px',
+                            border: 'none',
+                            background: pendingCommit.isDestructive ? '#dc2626' : '#0f4c81',
+                            color: '#fff',
+                            fontSize: '12px',
+                            fontWeight: 600,
+                            opacity: committing || remark.trim().length === 0 || (pendingCommit.isDestructive && !deleteConfirmed) ? 0.55 : 1,
+                          }}
+                        >
+                          <CheckCircle2 size={14} /> {committing ? 'Committing...' : 'Commit Changes'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {onDropFiles && onTriggerUpload && (
                     <div
                       onDragOver={(e) => {
@@ -754,6 +937,11 @@ export function ModuleWorkspaceLayout({
                                     {canReplace && (
                                       <button type="button" title="Replace (New Version)" onClick={() => onReplaceDoc(doc)} style={{ padding: '4px 7px', borderRadius: '4px', border: '1px solid var(--border)', background: '#fff' }}>
                                         <RefreshCw size={12} />
+                                      </button>
+                                    )}
+                                    {onReviewDoc && (
+                                      <button type="button" title="Review / Update Status" onClick={() => onReviewDoc(doc)} style={{ padding: '4px 7px', borderRadius: '4px', border: '1px solid #bfdbfe', background: '#eff6ff', color: '#0f4c81' }}>
+                                        <ClipboardCheck size={12} />
                                       </button>
                                     )}
                                     <button type="button" title="Version History" onClick={() => onViewVersions(doc)} style={{ padding: '4px 7px', borderRadius: '4px', border: '1px solid var(--border)', background: '#fff' }}>

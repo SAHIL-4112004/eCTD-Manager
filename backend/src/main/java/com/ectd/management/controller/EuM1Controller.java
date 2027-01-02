@@ -330,8 +330,10 @@ public class EuM1Controller {
             @RequestParam(required = false) String pidocType,
             @RequestParam(required = false) String leafTitle,
             @RequestParam(defaultValue = "0000") String sequenceNumber,
+            @RequestParam("remark") String remark,
             @RequestParam("files") MultipartFile[] files) {
 
+        String trimmedRemark = requireRemark(remark);
         Project project = verifyEuProjectAccess(currentUser, projectId);
         verifyUploadPermission(currentUser, projectId);
 
@@ -436,13 +438,14 @@ public class EuM1Controller {
             ver.setGoogleDriveFileId(stored.fileId());
             ver.setUploadedByEmail(currentUser.getEmail());
             ver.setAction("UPLOADED");
+            ver.setRemark(trimmedRemark);
             versionRepository.save(ver);
 
-            activityLogService.record(
-                    currentUser, null, null, null,
-                    "DOC_UPLOADED", "DOCUMENTS",
+            activityLogService.recordDocumentAction(
+                    currentUser, projectId, "M1_EU", elementKey, saved.getId(),
+                    "DOC_UPLOADED",
                     "Uploaded " + sanitizedLower + " (MD5: " + md5 + ") to EU " + element.getSectionNumber() + " (" + element.getXmlElementName() + ")",
-                    saved.getId(), null, ActivityResult.SUCCESS
+                    "NOT_STARTED", M1DocumentStatus.UPLOADED.name(), trimmedRemark, ActivityResult.SUCCESS
             );
             uploaded.add(EuM1DocumentDto.from(saved));
         }
@@ -455,8 +458,10 @@ public class EuM1Controller {
             @AuthenticationPrincipal UserAccount currentUser,
             @PathVariable String projectId,
             @PathVariable String documentId,
+            @RequestParam("remark") String remark,
             @RequestParam("file") MultipartFile file) {
 
+        String trimmedRemark = requireRemark(remark);
         Project project = verifyEuProjectAccess(currentUser, projectId);
         verifyUploadPermission(currentUser, projectId);
 
@@ -539,13 +544,14 @@ public class EuM1Controller {
         ver.setGoogleDriveFileId(stored.fileId());
         ver.setUploadedByEmail(currentUser.getEmail());
         ver.setAction("REPLACED");
+        ver.setRemark(trimmedRemark);
         versionRepository.save(ver);
 
-        activityLogService.record(
-                currentUser, null, null, null,
-                "DOC_REPLACED", "DOCUMENTS",
+        activityLogService.recordDocumentAction(
+                currentUser, projectId, "M1_EU", existing.getEctdElementId(), saved.getId(),
+                "DOC_REPLACED",
                 "Replaced EU document " + storedFilename + " (v" + nextVersion + ", MD5: " + md5 + ")",
-                saved.getId(), null, ActivityResult.SUCCESS
+                existing.getDocumentStatus().name(), M1DocumentStatus.UPDATED.name(), trimmedRemark, ActivityResult.SUCCESS
         );
 
         return EuM1DocumentDto.from(saved);
@@ -605,13 +611,64 @@ public class EuM1Controller {
         return chain;
     }
 
+    public record UpdateStatusRequest(
+            @jakarta.validation.constraints.NotNull(message = "Review status is required") M1DocumentStatus status,
+            @NotBlank(message = "Reason for Change / Remarks is required") String remark
+    ) {
+    }
+
+    @PatchMapping("/documents/{documentId}/status")
+    public EuM1DocumentDto updateDocumentStatus(
+            @AuthenticationPrincipal UserAccount currentUser,
+            @PathVariable String projectId,
+            @PathVariable String documentId,
+            @Valid @RequestBody UpdateStatusRequest body) {
+
+        String trimmedRemark = requireRemark(body.remark());
+        verifyEuProjectAccess(currentUser, projectId);
+        verifyUploadPermission(currentUser, projectId);
+
+        M1Document doc = documentRepository.findById(documentId)
+                .filter(d -> projectId.equals(d.getProjectId()) && "M1_EU".equals(d.getModuleId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found"));
+
+        String prev = doc.getDocumentStatus().name();
+        doc.setDocumentStatus(body.status());
+        M1Document saved = documentRepository.save(doc);
+
+        M1DocumentVersion ver = new M1DocumentVersion();
+        ver.setDocumentId(saved.getId());
+        ver.setProjectId(projectId);
+        ver.setEctdElementId(doc.getEctdElementId());
+        ver.setVersionNumber(doc.getDocumentVersion());
+        ver.setOriginalFilename(doc.getOriginalFilename());
+        ver.setStoredFilename(doc.getStoredFilename());
+        ver.setFileSize(doc.getFileSize());
+        ver.setGoogleDriveFileId(doc.getGoogleDriveFileId());
+        ver.setUploadedByEmail(currentUser.getEmail());
+        ver.setAction("STATUS_" + body.status().name());
+        ver.setRemark(trimmedRemark);
+        versionRepository.save(ver);
+
+        activityLogService.recordDocumentAction(
+                currentUser, projectId, "M1_EU", doc.getEctdElementId(), saved.getId(),
+                "DOC_STATUS_CHANGED",
+                "Updated EU document " + doc.getStoredFilename() + " status from " + prev + " to " + body.status().name(),
+                prev, body.status().name(), trimmedRemark, ActivityResult.SUCCESS
+        );
+
+        return EuM1DocumentDto.from(saved);
+    }
+
     @DeleteMapping("/documents/{documentId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteDocument(
             @AuthenticationPrincipal UserAccount currentUser,
             @PathVariable String projectId,
-            @PathVariable String documentId) {
+            @PathVariable String documentId,
+            @RequestParam("remark") String remark) {
 
+        String trimmedRemark = requireRemark(remark);
         verifyEuProjectAccess(currentUser, projectId);
         verifyUploadPermission(currentUser, projectId);
 
@@ -625,12 +682,19 @@ public class EuM1Controller {
         }
 
         documentRepository.delete(doc);
-        activityLogService.record(
-                currentUser, null, null, null,
-                "DOC_DELETED", "DOCUMENTS",
+        activityLogService.recordDocumentAction(
+                currentUser, projectId, "M1_EU", doc.getEctdElementId(), doc.getId(),
+                "DOC_DELETED",
                 "Deleted EU document " + doc.getStoredFilename() + " from " + doc.getEctdElementId(),
-                doc.getId(), null, ActivityResult.SUCCESS
+                doc.getDocumentStatus().name(), "DELETED", trimmedRemark, ActivityResult.SUCCESS
         );
+    }
+
+    private String requireRemark(String remark) {
+        if (remark == null || remark.trim().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reason for Change / Remarks is required");
+        }
+        return remark.trim();
     }
 
     @GetMapping(value = "/backbone-xml", produces = MediaType.APPLICATION_XML_VALUE)

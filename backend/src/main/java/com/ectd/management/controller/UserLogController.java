@@ -49,6 +49,11 @@ public class UserLogController {
             String description,
             String relatedDocumentId,
             String relatedSubmissionId,
+            String projectId,
+            String ectdElementId,
+            String previousStatus,
+            String updatedStatus,
+            String remark,
             ActivityResult result,
             Instant createdAt
     ) {
@@ -64,6 +69,11 @@ public class UserLogController {
                     l.getDescription(),
                     l.getRelatedDocumentId(),
                     l.getRelatedSubmissionId(),
+                    l.getProjectId(),
+                    l.getEctdElementId(),
+                    l.getPreviousStatus(),
+                    l.getUpdatedStatus(),
+                    l.getRemark(),
                     l.getResult(),
                     l.getCreatedAt()
             );

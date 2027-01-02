@@ -158,6 +158,11 @@ export interface ActivityLogDto {
   description: string;
   relatedDocumentId: string | null;
   relatedSubmissionId: string | null;
+  projectId?: string | null;
+  ectdElementId?: string | null;
+  previousStatus?: string | null;
+  updatedStatus?: string | null;
+  remark?: string | null;
   result: 'SUCCESS' | 'FAILURE';
   createdAt: string;
 }

@@ -10,6 +10,7 @@ import {
 import {
   formatWorkspaceBytes,
   ModuleWorkspaceLayout,
+  PendingWorkspaceCommit,
   WorkspaceDocumentRow,
   WorkspacePreviewState,
   WorkspaceTreeNode,
@@ -37,6 +38,7 @@ export function UsaModule1View({ project, onBack }: UsaModule1ViewProps) {
   const [pendingReplaceDocId, setPendingReplaceDocId] = useState<string | null>(null);
 
   const [preview, setPreview] = useState<WorkspacePreviewState | null>(null);
+  const [pendingCommit, setPendingCommit] = useState<PendingWorkspaceCommit | null>(null);
   const [versionsModal, setVersionsModal] = useState<{ filename: string; versions: M1DocumentDto[] } | null>(null);
 
   const [showFormModal, setShowFormModal] = useState(false);
@@ -126,25 +128,37 @@ export function UsaModule1View({ project, onBack }: UsaModule1ViewProps) {
     }));
   }, [selectedElement]);
 
-  const uploadBatchFiles = async (elementId: string, files: File[]) => {
+  const stageUploadBatchFiles = (elementId: string, files: File[]) => {
     if (files.length === 0) return;
     setError('');
     setSuccessMsg('');
-    let uploadedCount = 0;
-    try {
-      for (let i = 0; i < files.length; i++) {
-        setUploadProgress({ elementId, current: i + 1, total: files.length });
-        await api.uploadUsaM1Files(project.id, elementId, [files[i]]);
-        uploadedCount++;
-      }
-      setSuccessMsg(`Uploaded ${uploadedCount} file${uploadedCount === 1 ? '' : 's'} to ${elementId}.`);
-      await loadTree();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed');
-      if (uploadedCount > 0) await loadTree();
-    } finally {
-      setUploadProgress(null);
-    }
+    setPendingCommit({
+      id: `upload-${elementId}-${Date.now()}`,
+      type: 'UPLOAD',
+      title: `Stage Upload to ${elementId}`,
+      summary: `${files.length} file${files.length === 1 ? '' : 's'}: ${files.map((f) => f.name).join(', ')}`,
+      onCommit: async (remark) => {
+        setError('');
+        setSuccessMsg('');
+        let uploadedCount = 0;
+        try {
+          for (let i = 0; i < files.length; i++) {
+            setUploadProgress({ elementId, current: i + 1, total: files.length });
+            await api.uploadUsaM1Files(project.id, elementId, [files[i]], remark);
+            uploadedCount++;
+          }
+          setPendingCommit(null);
+          setSuccessMsg(`Uploaded ${uploadedCount} file${uploadedCount === 1 ? '' : 's'} to ${elementId} — Remark: "${remark}"`);
+          await loadTree();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Upload failed');
+          if (uploadedCount > 0) await loadTree();
+          throw err;
+        } finally {
+          setUploadProgress(null);
+        }
+      },
+    });
   };
 
   const handlePreviewDoc = async (doc: WorkspaceDocumentRow) => {
@@ -178,21 +192,59 @@ export function UsaModule1View({ project, onBack }: UsaModule1ViewProps) {
     }
   };
 
-  const handleDeleteDoc = async (doc: WorkspaceDocumentRow) => {
-    if (!confirm(`Remove document "${doc.name}" (v${doc.version}) from ${selectedId}?`)) return;
+  const handleDeleteDoc = (doc: WorkspaceDocumentRow) => {
     setError('');
     setSuccessMsg('');
-    try {
-      await api.deleteUsaM1Document(project.id, doc.documentId);
-      if (preview?.doc.documentId === doc.documentId) {
-        URL.revokeObjectURL(preview.blobUrl);
-        setPreview(null);
-      }
-      setSuccessMsg(`Removed "${doc.name}".`);
-      await loadTree();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Delete failed');
-    }
+    setPendingCommit({
+      id: `delete-${doc.documentId}-${Date.now()}`,
+      type: 'DELETE',
+      title: `Stage Document Removal`,
+      summary: `Remove "${doc.name}" (v${doc.version}) from ${selectedId}`,
+      isDestructive: true,
+      onCommit: async (remark) => {
+        setError('');
+        setSuccessMsg('');
+        try {
+          await api.deleteUsaM1Document(project.id, doc.documentId, remark);
+          if (preview?.doc.documentId === doc.documentId) {
+            URL.revokeObjectURL(preview.blobUrl);
+            setPreview(null);
+          }
+          setPendingCommit(null);
+          setSuccessMsg(`Removed "${doc.name}" — Remark: "${remark}"`);
+          await loadTree();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Delete failed');
+          throw err;
+        }
+      },
+    });
+  };
+
+  const handleReviewDoc = (doc: WorkspaceDocumentRow) => {
+    setError('');
+    setSuccessMsg('');
+    setPendingCommit({
+      id: `review-${doc.documentId}-${Date.now()}`,
+      type: 'REVIEW',
+      title: `Review / Update Status`,
+      summary: `Document "${doc.name}" (v${doc.version}, current: ${doc.reviewStatus})`,
+      initialStatus: doc.reviewStatus,
+      onCommit: async (remark, reviewStatus) => {
+        const nextStatus = reviewStatus || doc.reviewStatus;
+        setError('');
+        setSuccessMsg('');
+        try {
+          const updated = await api.updateUsaM1DocumentStatus(project.id, doc.documentId, nextStatus, remark);
+          setPendingCommit(null);
+          setSuccessMsg(`Updated "${updated.originalFilename}" status to ${updated.documentStatus} — Remark: "${remark}"`);
+          await loadTree();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Status update failed');
+          throw err;
+        }
+      },
+    });
   };
 
   const handleSubmitForm = async (e: FormEvent) => {
@@ -253,6 +305,7 @@ export function UsaModule1View({ project, onBack }: UsaModule1ViewProps) {
               setExpandedIds((prev) => new Set(prev).add(selectedElement.ectdElementId));
               setSelectedId(ch.ectdElementId);
               setPreview(null);
+              setPendingCommit(null);
             }}
             style={{
               textAlign: 'left',
@@ -288,11 +341,11 @@ export function UsaModule1View({ project, onBack }: UsaModule1ViewProps) {
         multiple
         accept=".pdf,.xml"
         style={{ display: 'none' }}
-        onChange={async (e) => {
+        onChange={(e) => {
           const files = e.target.files ? Array.from(e.target.files) : [];
           e.target.value = '';
           if (files.length && pendingUploadElement) {
-            await uploadBatchFiles(pendingUploadElement, files);
+            stageUploadBatchFiles(pendingUploadElement, files);
           }
         }}
       />
@@ -301,18 +354,33 @@ export function UsaModule1View({ project, onBack }: UsaModule1ViewProps) {
         type="file"
         accept=".pdf,.xml"
         style={{ display: 'none' }}
-        onChange={async (e) => {
+        onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = '';
           if (!file || !pendingReplaceDocId) return;
-          try {
-            setError('');
-            const updated = await api.replaceUsaM1Document(project.id, pendingReplaceDocId, file);
-            setSuccessMsg(`Replaced with "${updated.originalFilename}" (v${updated.documentVersion}).`);
-            await loadTree();
-          } catch (err) {
-            setError(err instanceof Error ? err.message : 'Replace failed');
-          }
+          const targetDocId = pendingReplaceDocId;
+          const targetDoc = documents.find((d) => d.documentId === targetDocId);
+          setError('');
+          setSuccessMsg('');
+          setPendingCommit({
+            id: `replace-${targetDocId}-${Date.now()}`,
+            type: 'REPLACE',
+            title: `Stage Document Replacement`,
+            summary: `Replace "${targetDoc?.name || targetDocId}" with "${file.name}"`,
+            onCommit: async (remark) => {
+              setError('');
+              setSuccessMsg('');
+              try {
+                const updated = await api.replaceUsaM1Document(project.id, targetDocId, file, remark);
+                setPendingCommit(null);
+                setSuccessMsg(`Replaced with "${updated.originalFilename}" (v${updated.documentVersion}) — Remark: "${remark}"`);
+                await loadTree();
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'Replace failed');
+                throw err;
+              }
+            },
+          });
         }}
       />
 
@@ -327,6 +395,7 @@ export function UsaModule1View({ project, onBack }: UsaModule1ViewProps) {
         onSelectNode={(id) => {
           setSelectedId(id);
           setPreview(null);
+          setPendingCommit(null);
         }}
         expandedIds={expandedIds}
         onToggleExpand={(id) =>
@@ -387,7 +456,10 @@ export function UsaModule1View({ project, onBack }: UsaModule1ViewProps) {
         }}
         onViewVersions={handleViewVersions}
         onDeleteDoc={handleDeleteDoc}
-        onDropFiles={(files) => selectedId && uploadBatchFiles(selectedId, files)}
+        onReviewDoc={handleReviewDoc}
+        pendingCommit={pendingCommit}
+        onCancelCommit={() => setPendingCommit(null)}
+        onDropFiles={(files) => selectedId && stageUploadBatchFiles(selectedId, files)}
         preview={preview}
         onClosePreview={() => {
           if (preview?.blobUrl) URL.revokeObjectURL(preview.blobUrl);

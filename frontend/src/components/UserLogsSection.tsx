@@ -222,7 +222,19 @@ export function UserLogsSection({ myGroups }: UserLogsSectionProps) {
                     </code>
                   </td>
                   <td style={{ padding: '11px 12px' }}>{log.moduleSection}</td>
-                  <td style={{ padding: '11px 12px' }}>{log.description}</td>
+                  <td style={{ padding: '11px 12px' }}>
+                    <div>{log.description}</div>
+                    {log.remark && (
+                      <div style={{ fontSize: '11px', color: '#0f4c81', marginTop: '3px' }}>
+                        <strong>Remark:</strong> {log.remark}
+                        {log.previousStatus && log.updatedStatus && (
+                          <span style={{ color: 'var(--text-muted)', marginLeft: '6px' }}>
+                            ({log.previousStatus} → {log.updatedStatus})
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </td>
                   <td style={{ padding: '11px 12px' }}>
                     <span style={{
                       padding: '3px 8px',

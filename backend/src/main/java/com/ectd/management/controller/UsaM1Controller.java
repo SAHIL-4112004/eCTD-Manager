@@ -199,8 +199,10 @@ public class UsaM1Controller {
             @AuthenticationPrincipal UserAccount currentUser,
             @PathVariable String projectId,
             @PathVariable String elementId,
+            @RequestParam("remark") String remark,
             @RequestParam("files") MultipartFile[] files) {
 
+        String trimmedRemark = requireRemark(remark);
         Project project = verifyUsaProjectAccess(currentUser, projectId);
         verifyWritePermission(currentUser, project, true);
 
@@ -253,13 +255,13 @@ public class UsaM1Controller {
 
             M1Document saved = documentRepository.save(doc);
 
-            recordVersionRow(saved, currentUser, "UPLOADED");
+            recordVersionRow(saved, currentUser, "UPLOADED", trimmedRemark);
 
-            activityLogService.record(
-                    currentUser, null, null, null,
-                    "DOC_UPLOADED", "DOCUMENTS",
+            activityLogService.recordDocumentAction(
+                    currentUser, projectId, "M1_USA", elementId, saved.getId(),
+                    "DOC_UPLOADED",
                     "Uploaded " + originalName + " for " + elementId + " (v1)",
-                    saved.getId(), null, ActivityResult.SUCCESS
+                    "NOT_STARTED", M1DocumentStatus.UPLOADED.name(), trimmedRemark, ActivityResult.SUCCESS
             );
 
             uploaded.add(M1DocumentDto.from(saved));
@@ -273,8 +275,10 @@ public class UsaM1Controller {
             @AuthenticationPrincipal UserAccount currentUser,
             @PathVariable String projectId,
             @PathVariable String documentId,
+            @RequestParam("remark") String remark,
             @RequestParam("file") MultipartFile file) {
 
+        String trimmedRemark = requireRemark(remark);
         Project project = verifyUsaProjectAccess(currentUser, projectId);
         verifyWritePermission(currentUser, project, true);
 
@@ -322,13 +326,13 @@ public class UsaM1Controller {
         replacement.setDocumentStatus(M1DocumentStatus.UPDATED);
 
         M1Document saved = documentRepository.save(replacement);
-        recordVersionRow(saved, currentUser, "REPLACED");
+        recordVersionRow(saved, currentUser, "REPLACED", trimmedRemark);
 
-        activityLogService.record(
-                currentUser, null, null, null,
-                "DOC_REPLACED", "DOCUMENTS",
+        activityLogService.recordDocumentAction(
+                currentUser, projectId, "M1_USA", element.getEctdElementId(), saved.getId(),
+                "DOC_REPLACED",
                 "Replaced " + existing.getOriginalFilename() + " with " + originalName + " (v" + nextVersion + ") in " + element.getEctdElementId(),
-                saved.getId(), null, ActivityResult.SUCCESS
+                existing.getDocumentStatus().name(), M1DocumentStatus.UPDATED.name(), trimmedRemark, ActivityResult.SUCCESS
         );
 
         return M1DocumentDto.from(saved);
@@ -386,13 +390,52 @@ public class UsaM1Controller {
         return history;
     }
 
+    public record UpdateStatusRequest(
+            @jakarta.validation.constraints.NotNull(message = "Review status is required") M1DocumentStatus status,
+            @NotBlank(message = "Reason for Change / Remarks is required") String remark
+    ) {
+    }
+
+    @PatchMapping("/documents/{documentId}/status")
+    public M1DocumentDto updateDocumentStatus(
+            @AuthenticationPrincipal UserAccount currentUser,
+            @PathVariable String projectId,
+            @PathVariable String documentId,
+            @Valid @RequestBody UpdateStatusRequest body) {
+
+        String trimmedRemark = requireRemark(body.remark());
+        Project project = verifyUsaProjectAccess(currentUser, projectId);
+        verifyReviewPermission(currentUser, project);
+
+        M1Document doc = documentRepository.findById(documentId)
+                .filter(d -> d.getProjectId().equals(projectId))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found"));
+
+        String prev = doc.getDocumentStatus().name();
+        doc.setDocumentStatus(body.status());
+        M1Document saved = documentRepository.save(doc);
+
+        recordVersionRow(saved, currentUser, "STATUS_" + body.status().name(), trimmedRemark);
+
+        activityLogService.recordDocumentAction(
+                currentUser, projectId, "M1_USA", doc.getEctdElementId(), saved.getId(),
+                "DOC_STATUS_CHANGED",
+                "Updated review status of " + doc.getOriginalFilename() + " from " + prev + " to " + body.status().name(),
+                prev, body.status().name(), trimmedRemark, ActivityResult.SUCCESS
+        );
+
+        return M1DocumentDto.from(saved);
+    }
+
     @DeleteMapping("/documents/{documentId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteDocument(
             @AuthenticationPrincipal UserAccount currentUser,
             @PathVariable String projectId,
-            @PathVariable String documentId) {
+            @PathVariable String documentId,
+            @RequestParam("remark") String remark) {
 
+        String trimmedRemark = requireRemark(remark);
         Project project = verifyUsaProjectAccess(currentUser, projectId);
         verifyWritePermission(currentUser, project, false);
 
@@ -405,13 +448,13 @@ public class UsaM1Controller {
         } catch (IOException ignored) {
         }
 
-        recordVersionRow(doc, currentUser, "REMOVED");
+        recordVersionRow(doc, currentUser, "REMOVED", trimmedRemark);
 
-        activityLogService.record(
-                currentUser, null, null, null,
-                "DOC_DELETED", "DOCUMENTS",
+        activityLogService.recordDocumentAction(
+                currentUser, projectId, "M1_USA", doc.getEctdElementId(), doc.getId(),
+                "DOC_DELETED",
                 "Removed " + doc.getOriginalFilename() + " (v" + doc.getDocumentVersion() + ") from " + doc.getEctdElementId(),
-                doc.getId(), null, ActivityResult.SUCCESS
+                doc.getDocumentStatus().name(), "DELETED", trimmedRemark, ActivityResult.SUCCESS
         );
 
         doc.setCurrentVersion(false);
@@ -476,7 +519,26 @@ public class UsaM1Controller {
         return ext;
     }
 
-    private void recordVersionRow(M1Document doc, UserAccount user, String action) {
+    private String requireRemark(String remark) {
+        if (remark == null || remark.trim().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reason for Change / Remarks is required");
+        }
+        return remark.trim();
+    }
+
+    private void verifyReviewPermission(UserAccount user, Project project) {
+        if (project.getCreatedByUserId().equals(user.getId())
+                || project.getDefaultAdminId().equals(user.getId())) {
+            return;
+        }
+        ProjectPermission perm = projectPermissionRepository.findByProjectIdAndUserId(project.getId(), user.getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "No review permission on this project"));
+        if (!perm.isCanValidate() && !perm.isCanEdit()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not have review/validation permission");
+        }
+    }
+
+    private void recordVersionRow(M1Document doc, UserAccount user, String action, String remark) {
         M1DocumentVersion ver = new M1DocumentVersion();
         ver.setDocumentId(doc.getId());
         ver.setProjectId(doc.getProjectId());
@@ -489,6 +551,7 @@ public class UsaM1Controller {
         ver.setGoogleDriveFileId(doc.getGoogleDriveFileId());
         ver.setUploadedByEmail(user.getEmail());
         ver.setAction(action);
+        ver.setRemark(remark);
         versionRepository.save(ver);
     }
 

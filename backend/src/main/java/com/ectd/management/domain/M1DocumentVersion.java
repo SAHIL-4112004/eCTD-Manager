@@ -26,6 +26,7 @@ public class M1DocumentVersion {
     private String googleDriveFileId;
     private String uploadedByEmail;
     private String action;
+    private String remark;
 
     @CreatedDate
     private Instant createdAt = Instant.now();
@@ -120,6 +121,14 @@ public class M1DocumentVersion {
 
     public void setAction(String action) {
         this.action = action;
+    }
+
+    public String getRemark() {
+        return remark;
+    }
+
+    public void setRemark(String remark) {
+        this.remark = remark;
     }
 
     public Instant getCreatedAt() {

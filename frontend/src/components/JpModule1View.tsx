@@ -10,6 +10,7 @@ import {
 import {
   formatWorkspaceBytes,
   ModuleWorkspaceLayout,
+  PendingWorkspaceCommit,
   WorkspaceDocumentRow,
   WorkspacePreviewState,
   WorkspaceTreeNode,
@@ -35,6 +36,7 @@ export function JpModule1View({ project, onBack }: JpModule1ViewProps) {
   const [pendingReplaceDocId, setPendingReplaceDocId] = useState<string | null>(null);
 
   const [preview, setPreview] = useState<WorkspacePreviewState | null>(null);
+  const [pendingCommit, setPendingCommit] = useState<PendingWorkspaceCommit | null>(null);
   const [versionsModal, setVersionsModal] = useState<{ filename: string; versions: JpM1DocumentDto[] } | null>(null);
 
   const loadTree = async () => {
@@ -121,20 +123,32 @@ export function JpModule1View({ project, onBack }: JpModule1ViewProps) {
     }));
   }, [selectedElement]);
 
-  const handleUploadFiles = async (elementId: string, files: File[]) => {
+  const stageUploadFiles = (elementId: string, files: File[]) => {
     if (files.length === 0) return;
-    try {
-      setUploading(true);
-      setError('');
-      setSuccessMsg('');
-      const uploaded = await api.uploadJpM1Files(project.id, elementId, files);
-      setSuccessMsg(`Uploaded ${uploaded.length} file(s) to ${elementId}.`);
-      await loadTree();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Japan Module 1 upload failed');
-    } finally {
-      setUploading(false);
-    }
+    setError('');
+    setSuccessMsg('');
+    setPendingCommit({
+      id: `upload-${elementId}-${Date.now()}`,
+      type: 'UPLOAD',
+      title: `Stage Upload to ${elementId}`,
+      summary: `${files.length} file(s): ${files.map((f) => f.name).join(', ')}`,
+      onCommit: async (remark) => {
+        try {
+          setUploading(true);
+          setError('');
+          setSuccessMsg('');
+          const uploaded = await api.uploadJpM1Files(project.id, elementId, files, remark);
+          setPendingCommit(null);
+          setSuccessMsg(`Uploaded ${uploaded.length} file(s) to ${elementId} — Remark: "${remark}"`);
+          await loadTree();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Japan Module 1 upload failed');
+          throw err;
+        } finally {
+          setUploading(false);
+        }
+      },
+    });
   };
 
   const handlePreviewDoc = async (doc: WorkspaceDocumentRow) => {
@@ -176,20 +190,59 @@ export function JpModule1View({ project, onBack }: JpModule1ViewProps) {
     }
   };
 
-  const handleDeleteDoc = async (doc: WorkspaceDocumentRow) => {
-    if (!confirm(`Delete "${doc.name}" from ${selectedId}?`)) return;
-    try {
-      setError('');
-      await api.deleteJpM1Document(project.id, doc.documentId);
-      if (preview?.doc.documentId === doc.documentId) {
-        URL.revokeObjectURL(preview.blobUrl);
-        setPreview(null);
-      }
-      setSuccessMsg(`Deleted ${doc.name}.`);
-      await loadTree();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete document');
-    }
+  const handleDeleteDoc = (doc: WorkspaceDocumentRow) => {
+    setError('');
+    setSuccessMsg('');
+    setPendingCommit({
+      id: `delete-${doc.documentId}-${Date.now()}`,
+      type: 'DELETE',
+      title: `Stage Japan Document Deletion`,
+      summary: `Delete "${doc.name}" (v${doc.version}) from ${selectedId}`,
+      isDestructive: true,
+      onCommit: async (remark) => {
+        try {
+          setError('');
+          setSuccessMsg('');
+          await api.deleteJpM1Document(project.id, doc.documentId, remark);
+          if (preview?.doc.documentId === doc.documentId) {
+            URL.revokeObjectURL(preview.blobUrl);
+            setPreview(null);
+          }
+          setPendingCommit(null);
+          setSuccessMsg(`Deleted ${doc.name} — Remark: "${remark}"`);
+          await loadTree();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Failed to delete document');
+          throw err;
+        }
+      },
+    });
+  };
+
+  const handleReviewDoc = (doc: WorkspaceDocumentRow) => {
+    setError('');
+    setSuccessMsg('');
+    setPendingCommit({
+      id: `review-${doc.documentId}-${Date.now()}`,
+      type: 'REVIEW',
+      title: `Review / Update Status`,
+      summary: `Document "${doc.name}" (v${doc.version}, current: ${doc.reviewStatus})`,
+      initialStatus: doc.reviewStatus,
+      onCommit: async (remark, reviewStatus) => {
+        const nextStatus = reviewStatus || doc.reviewStatus;
+        try {
+          setError('');
+          setSuccessMsg('');
+          const updated = await api.updateJpM1DocumentStatus(project.id, doc.documentId, nextStatus, remark);
+          setPendingCommit(null);
+          setSuccessMsg(`Updated "${updated.originalFilename}" status to ${updated.documentStatus} — Remark: "${remark}"`);
+          await loadTree();
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Status update failed');
+          throw err;
+        }
+      },
+    });
   };
 
   const banners = (
@@ -218,6 +271,7 @@ export function JpModule1View({ project, onBack }: JpModule1ViewProps) {
               setExpandedIds((prev) => new Set(prev).add(selectedElement.ectdElementId));
               setSelectedId(ch.ectdElementId);
               setPreview(null);
+              setPendingCommit(null);
             }}
             style={{ textAlign: 'left', padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: '#fff', cursor: 'pointer' }}
           >
@@ -241,7 +295,7 @@ export function JpModule1View({ project, onBack }: JpModule1ViewProps) {
         style={{ display: 'none' }}
         onChange={(e) => {
           if (selectedId && e.target.files) {
-            handleUploadFiles(selectedId, Array.from(e.target.files));
+            stageUploadFiles(selectedId, Array.from(e.target.files));
           }
           e.target.value = '';
         }}
@@ -251,18 +305,33 @@ export function JpModule1View({ project, onBack }: JpModule1ViewProps) {
         type="file"
         accept=".pdf,.xml"
         style={{ display: 'none' }}
-        onChange={async (e) => {
+        onChange={(e) => {
           const file = e.target.files?.[0];
           e.target.value = '';
           if (!file || !pendingReplaceDocId) return;
-          try {
-            setError('');
-            const updated = await api.replaceJpM1Document(project.id, pendingReplaceDocId, file);
-            setSuccessMsg(`Replaced with v${updated.documentVersion}: ${updated.originalFilename}`);
-            await loadTree();
-          } catch (err) {
-            setError(err instanceof Error ? err.message : 'Replace failed');
-          }
+          const targetDocId = pendingReplaceDocId;
+          const targetDoc = documents.find((d) => d.documentId === targetDocId);
+          setError('');
+          setSuccessMsg('');
+          setPendingCommit({
+            id: `replace-${targetDocId}-${Date.now()}`,
+            type: 'REPLACE',
+            title: `Stage Japan Document Replacement`,
+            summary: `Replace "${targetDoc?.name || targetDocId}" with "${file.name}"`,
+            onCommit: async (remark) => {
+              try {
+                setError('');
+                setSuccessMsg('');
+                const updated = await api.replaceJpM1Document(project.id, targetDocId, file, remark);
+                setPendingCommit(null);
+                setSuccessMsg(`Replaced with v${updated.documentVersion}: ${updated.originalFilename} — Remark: "${remark}"`);
+                await loadTree();
+              } catch (err) {
+                setError(err instanceof Error ? err.message : 'Replace failed');
+                throw err;
+              }
+            },
+          });
         }}
       />
 
@@ -277,6 +346,7 @@ export function JpModule1View({ project, onBack }: JpModule1ViewProps) {
         onSelectNode={(id) => {
           setSelectedId(id);
           setPreview(null);
+          setPendingCommit(null);
         }}
         expandedIds={expandedIds}
         onToggleExpand={(id) =>
@@ -306,7 +376,10 @@ export function JpModule1View({ project, onBack }: JpModule1ViewProps) {
         }}
         onViewVersions={handleViewVersions}
         onDeleteDoc={handleDeleteDoc}
-        onDropFiles={(files) => selectedId && handleUploadFiles(selectedId, files)}
+        onReviewDoc={handleReviewDoc}
+        pendingCommit={pendingCommit}
+        onCancelCommit={() => setPendingCommit(null)}
+        onDropFiles={(files) => selectedId && stageUploadFiles(selectedId, files)}
         preview={preview}
         onClosePreview={() => {
           if (preview?.blobUrl) URL.revokeObjectURL(preview.blobUrl);

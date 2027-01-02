@@ -175,9 +175,10 @@ export const api = {
   getUsaM1Tree: (projectId: string) =>
     request<M1TreeResponse>(`/api/user/projects/${projectId}/m1-usa/tree`),
 
-  uploadUsaM1Files: async (projectId: string, elementId: string, files: File[]): Promise<M1DocumentDto[]> => {
+  uploadUsaM1Files: async (projectId: string, elementId: string, files: File[], remark: string): Promise<M1DocumentDto[]> => {
     const token = getStoredToken();
     const formData = new FormData();
+    formData.append('remark', remark);
     files.forEach((f) => formData.append('files', f));
     const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-usa/elements/${encodeURIComponent(elementId)}/upload`), {
       method: 'POST',
@@ -191,9 +192,10 @@ export const api = {
     return res.json();
   },
 
-  replaceUsaM1Document: async (projectId: string, documentId: string, file: File): Promise<M1DocumentDto> => {
+  replaceUsaM1Document: async (projectId: string, documentId: string, file: File, remark: string): Promise<M1DocumentDto> => {
     const token = getStoredToken();
     const formData = new FormData();
+    formData.append('remark', remark);
     formData.append('file', file);
     const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-usa/documents/${documentId}/replace`), {
       method: 'POST',
@@ -206,6 +208,12 @@ export const api = {
     }
     return res.json();
   },
+
+  updateUsaM1DocumentStatus: (projectId: string, documentId: string, status: string, remark: string) =>
+    request<M1DocumentDto>(`/api/user/projects/${projectId}/m1-usa/documents/${documentId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, remark }),
+    }),
 
   downloadUsaM1Document: async (projectId: string, documentId: string, filename: string, inline = false): Promise<void> => {
     const token = getStoredToken();
@@ -239,8 +247,8 @@ export const api = {
     return res.blob();
   },
 
-  deleteUsaM1Document: (projectId: string, documentId: string) =>
-    request<void>(`/api/user/projects/${projectId}/m1-usa/documents/${documentId}`, {
+  deleteUsaM1Document: (projectId: string, documentId: string, remark: string) =>
+    request<void>(`/api/user/projects/${projectId}/m1-usa/documents/${documentId}?remark=${encodeURIComponent(remark)}`, {
       method: 'DELETE',
     }),
 
@@ -271,10 +279,11 @@ export const api = {
     projectId: string,
     elementKey: string,
     files: File[],
-    meta: { countryCode?: string; languageCode?: string; pidocType?: string; leafTitle?: string; sequenceNumber?: string }
+    meta: { countryCode?: string; languageCode?: string; pidocType?: string; leafTitle?: string; sequenceNumber?: string; remark: string }
   ): Promise<EuM1DocumentDto[]> => {
     const token = getStoredToken();
     const formData = new FormData();
+    formData.append('remark', meta.remark);
     files.forEach((f) => formData.append('files', f));
     if (meta.countryCode) formData.append('countryCode', meta.countryCode);
     if (meta.languageCode) formData.append('languageCode', meta.languageCode);
@@ -299,9 +308,10 @@ export const api = {
     return (await res.json()) as EuM1DocumentDto[];
   },
 
-  replaceEuM1Document: async (projectId: string, documentId: string, file: File): Promise<EuM1DocumentDto> => {
+  replaceEuM1Document: async (projectId: string, documentId: string, file: File, remark: string): Promise<EuM1DocumentDto> => {
     const token = getStoredToken();
     const formData = new FormData();
+    formData.append('remark', remark);
     formData.append('file', file);
     const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-eu/documents/${documentId}/replace`), {
       method: 'POST',
@@ -321,6 +331,12 @@ export const api = {
     return (await res.json()) as EuM1DocumentDto;
   },
 
+  updateEuM1DocumentStatus: (projectId: string, documentId: string, status: string, remark: string) =>
+    request<EuM1DocumentDto>(`/api/user/projects/${projectId}/m1-eu/documents/${documentId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, remark }),
+    }),
+
   downloadEuM1DocumentBlob: async (projectId: string, documentId: string, inline: boolean): Promise<Blob> => {
     const token = getStoredToken();
     const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-eu/documents/${documentId}/download?inline=${inline}`), {
@@ -335,8 +351,8 @@ export const api = {
   getEuM1DocumentVersions: (projectId: string, documentId: string) =>
     request<EuM1DocumentDto[]>(`/api/user/projects/${projectId}/m1-eu/documents/${documentId}/versions`),
 
-  deleteEuM1Document: (projectId: string, documentId: string) =>
-    request<void>(`/api/user/projects/${projectId}/m1-eu/documents/${documentId}`, {
+  deleteEuM1Document: (projectId: string, documentId: string, remark: string) =>
+    request<void>(`/api/user/projects/${projectId}/m1-eu/documents/${documentId}?remark=${encodeURIComponent(remark)}`, {
       method: 'DELETE',
     }),
 
@@ -354,9 +370,10 @@ export const api = {
   getJpM1Tree: (projectId: string) =>
     request<JpM1TreeResponse>(`/api/user/projects/${projectId}/m1-jp/tree`),
 
-  uploadJpM1Files: async (projectId: string, elementId: string, files: File[]): Promise<JpM1DocumentDto[]> => {
+  uploadJpM1Files: async (projectId: string, elementId: string, files: File[], remark: string): Promise<JpM1DocumentDto[]> => {
     const token = getStoredToken();
     const formData = new FormData();
+    formData.append('remark', remark);
     files.forEach((f) => formData.append('files', f));
     const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-jp/elements/${encodeURIComponent(elementId)}/upload`), {
       method: 'POST',
@@ -376,9 +393,10 @@ export const api = {
     return (await res.json()) as JpM1DocumentDto[];
   },
 
-  replaceJpM1Document: async (projectId: string, documentId: string, file: File): Promise<JpM1DocumentDto> => {
+  replaceJpM1Document: async (projectId: string, documentId: string, file: File, remark: string): Promise<JpM1DocumentDto> => {
     const token = getStoredToken();
     const formData = new FormData();
+    formData.append('remark', remark);
     formData.append('file', file);
     const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-jp/documents/${documentId}/replace`), {
       method: 'POST',
@@ -398,6 +416,12 @@ export const api = {
     return (await res.json()) as JpM1DocumentDto;
   },
 
+  updateJpM1DocumentStatus: (projectId: string, documentId: string, status: string, remark: string) =>
+    request<JpM1DocumentDto>(`/api/user/projects/${projectId}/m1-jp/documents/${documentId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, remark }),
+    }),
+
   downloadJpM1DocumentBlob: async (projectId: string, documentId: string, inline: boolean): Promise<Blob> => {
     const token = getStoredToken();
     const res = await fetch(apiUrl(`/api/user/projects/${projectId}/m1-jp/documents/${documentId}/download?inline=${inline}`), {
@@ -412,8 +436,8 @@ export const api = {
   getJpM1DocumentVersions: (projectId: string, documentId: string) =>
     request<JpM1DocumentDto[]>(`/api/user/projects/${projectId}/m1-jp/documents/${documentId}/versions`),
 
-  deleteJpM1Document: (projectId: string, documentId: string) =>
-    request<void>(`/api/user/projects/${projectId}/m1-jp/documents/${documentId}`, {
+  deleteJpM1Document: (projectId: string, documentId: string, remark: string) =>
+    request<void>(`/api/user/projects/${projectId}/m1-jp/documents/${documentId}?remark=${encodeURIComponent(remark)}`, {
       method: 'DELETE',
     }),
 

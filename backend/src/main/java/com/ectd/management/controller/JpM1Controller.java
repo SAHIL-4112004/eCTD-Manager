@@ -195,8 +195,10 @@ public class JpM1Controller {
             @AuthenticationPrincipal UserAccount currentUser,
             @PathVariable String projectId,
             @PathVariable String elementId,
+            @RequestParam("remark") String remark,
             @RequestParam("files") MultipartFile[] files) {
 
+        String trimmedRemark = requireRemark(remark);
         Project project = verifyJpProjectAccess(currentUser, projectId);
         verifyWritePermission(currentUser, project, true);
 
@@ -261,13 +263,14 @@ public class JpM1Controller {
             ver.setGoogleDriveFileId(stored.fileId());
             ver.setUploadedByEmail(currentUser.getEmail());
             ver.setAction("UPLOADED");
+            ver.setRemark(trimmedRemark);
             versionRepository.save(ver);
 
-            activityLogService.record(
-                    currentUser, null, null, null,
-                    "DOC_UPLOADED", "DOCUMENTS",
+            activityLogService.recordDocumentAction(
+                    currentUser, projectId, "M1_JP", elementId, saved.getId(),
+                    "DOC_UPLOADED",
                     "Uploaded " + originalName + " to Japan " + elementId + " (v1, eCTD v" + project.getEctdVersionSnapshot() + ")",
-                    saved.getId(), null, ActivityResult.SUCCESS
+                    "NOT_STARTED", M1DocumentStatus.UPLOADED.name(), trimmedRemark, ActivityResult.SUCCESS
             );
             uploaded.add(JpM1DocumentDto.from(saved));
         }
@@ -280,8 +283,10 @@ public class JpM1Controller {
             @AuthenticationPrincipal UserAccount currentUser,
             @PathVariable String projectId,
             @PathVariable String documentId,
+            @RequestParam("remark") String remark,
             @RequestParam("file") MultipartFile file) {
 
+        String trimmedRemark = requireRemark(remark);
         Project project = verifyJpProjectAccess(currentUser, projectId);
         verifyWritePermission(currentUser, project, true);
 
@@ -342,13 +347,14 @@ public class JpM1Controller {
         ver.setGoogleDriveFileId(stored.fileId());
         ver.setUploadedByEmail(currentUser.getEmail());
         ver.setAction("REPLACED");
+        ver.setRemark(trimmedRemark);
         versionRepository.save(ver);
 
-        activityLogService.record(
-                currentUser, null, null, null,
-                "DOC_REPLACED", "DOCUMENTS",
+        activityLogService.recordDocumentAction(
+                currentUser, projectId, "M1_JP", existing.getEctdElementId(), saved.getId(),
+                "DOC_REPLACED",
                 "Replaced Japan document " + originalName + " for " + element.getEctdElementId() + " (v" + nextVersion + ")",
-                saved.getId(), null, ActivityResult.SUCCESS
+                existing.getDocumentStatus().name(), M1DocumentStatus.UPDATED.name(), trimmedRemark, ActivityResult.SUCCESS
         );
 
         return JpM1DocumentDto.from(saved);
@@ -408,13 +414,64 @@ public class JpM1Controller {
         return chain;
     }
 
+    public record UpdateStatusRequest(
+            @jakarta.validation.constraints.NotNull(message = "Review status is required") M1DocumentStatus status,
+            @jakarta.validation.constraints.NotBlank(message = "Reason for Change / Remarks is required") String remark
+    ) {
+    }
+
+    @PatchMapping("/documents/{documentId}/status")
+    public JpM1DocumentDto updateDocumentStatus(
+            @AuthenticationPrincipal UserAccount currentUser,
+            @PathVariable String projectId,
+            @PathVariable String documentId,
+            @jakarta.validation.Valid @RequestBody UpdateStatusRequest body) {
+
+        String trimmedRemark = requireRemark(body.remark());
+        Project project = verifyJpProjectAccess(currentUser, projectId);
+        verifyWritePermission(currentUser, project, true);
+
+        M1Document doc = documentRepository.findById(documentId)
+                .filter(d -> projectId.equals(d.getProjectId()) && "M1_JP".equals(d.getModuleId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found"));
+
+        String prev = doc.getDocumentStatus().name();
+        doc.setDocumentStatus(body.status());
+        M1Document saved = documentRepository.save(doc);
+
+        M1DocumentVersion ver = new M1DocumentVersion();
+        ver.setDocumentId(saved.getId());
+        ver.setProjectId(projectId);
+        ver.setEctdElementId(doc.getEctdElementId());
+        ver.setVersionNumber(doc.getDocumentVersion());
+        ver.setOriginalFilename(doc.getOriginalFilename());
+        ver.setStoredFilename(doc.getStoredFilename());
+        ver.setFileSize(doc.getFileSize());
+        ver.setGoogleDriveFileId(doc.getGoogleDriveFileId());
+        ver.setUploadedByEmail(currentUser.getEmail());
+        ver.setAction("STATUS_" + body.status().name());
+        ver.setRemark(trimmedRemark);
+        versionRepository.save(ver);
+
+        activityLogService.recordDocumentAction(
+                currentUser, projectId, "M1_JP", doc.getEctdElementId(), saved.getId(),
+                "DOC_STATUS_CHANGED",
+                "Updated Japan document " + doc.getOriginalFilename() + " status from " + prev + " to " + body.status().name(),
+                prev, body.status().name(), trimmedRemark, ActivityResult.SUCCESS
+        );
+
+        return JpM1DocumentDto.from(saved);
+    }
+
     @DeleteMapping("/documents/{documentId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteDocument(
             @AuthenticationPrincipal UserAccount currentUser,
             @PathVariable String projectId,
-            @PathVariable String documentId) {
+            @PathVariable String documentId,
+            @RequestParam("remark") String remark) {
 
+        String trimmedRemark = requireRemark(remark);
         Project project = verifyJpProjectAccess(currentUser, projectId);
         verifyWritePermission(currentUser, project, false);
 
@@ -428,12 +485,19 @@ public class JpM1Controller {
         }
 
         documentRepository.delete(doc);
-        activityLogService.record(
-                currentUser, null, null, null,
-                "DOC_DELETED", "DOCUMENTS",
+        activityLogService.recordDocumentAction(
+                currentUser, projectId, "M1_JP", doc.getEctdElementId(), doc.getId(),
+                "DOC_DELETED",
                 "Deleted Japan document " + doc.getOriginalFilename() + " from " + doc.getEctdElementId(),
-                doc.getId(), null, ActivityResult.SUCCESS
+                doc.getDocumentStatus().name(), "DELETED", trimmedRemark, ActivityResult.SUCCESS
         );
+    }
+
+    private String requireRemark(String remark) {
+        if (remark == null || remark.trim().isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Reason for Change / Remarks is required");
+        }
+        return remark.trim();
     }
 
     private Project verifyJpProjectAccess(UserAccount user, String projectId) {

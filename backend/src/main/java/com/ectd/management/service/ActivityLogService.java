@@ -62,4 +62,40 @@ public class ActivityLogService {
             ActivityResult result) {
         record(user, null, null, null, actionType, moduleSection, description, null, null, result);
     }
+
+    public void recordDocumentAction(
+            UserAccount user,
+            String projectId,
+            String moduleSection,
+            String ectdElementId,
+            String documentId,
+            String actionType,
+            String description,
+            String previousStatus,
+            String updatedStatus,
+            String remark,
+            ActivityResult result) {
+        ActivityLog log = new ActivityLog();
+        if (user != null) {
+            log.setUserId(user.getId());
+            log.setUserName(user.getFullName());
+            if (user.getBatchId() != null) {
+                log.setGroupId(user.getBatchId());
+                log.setGroupType("BATCH");
+            }
+        } else {
+            log.setUserName("Unknown");
+        }
+        log.setProjectId(projectId);
+        log.setModuleSection(moduleSection);
+        log.setEctdElementId(ectdElementId);
+        log.setRelatedDocumentId(documentId);
+        log.setActionType(actionType);
+        log.setDescription(description);
+        log.setPreviousStatus(previousStatus);
+        log.setUpdatedStatus(updatedStatus);
+        log.setRemark(remark);
+        log.setResult(result);
+        logRepository.save(log);
+    }
 }
